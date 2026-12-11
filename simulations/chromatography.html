@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Paper Chromatography Simulation</title>
+<style>
+  :root{
+    --bg:#f5f7fb;
+    --panel:#ffffff;
+    --ink:#1f2937;
+    --line:#d1d5db;
+    --accent:#2563eb;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Arial, Helvetica, sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+  }
+  .wrap{
+    max-width:1420px;
+    margin:0 auto;
+    padding:16px;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:300px minmax(0,1fr);
+    gap:16px;
+  }
+  .panel{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px;
+  }
+  .row{ margin-bottom:12px; }
+  label{
+    display:block;
+    font-weight:700;
+    margin-bottom:6px;
+  }
+  select,input[type=range],button{
+    width:100%;
+  }
+  select,input[type=range]{
+    padding:8px;
+  }
+  .btnrow{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:8px;
+    margin-top:8px;
+  }
+  button{
+    border:1px solid #9ca3af;
+    background:#fff;
+    border-radius:10px;
+    padding:10px 12px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  button.primary{
+    background:var(--accent);
+    color:#fff;
+    border-color:var(--accent);
+  }
+  .small{
+    font-size:13px;
+    color:#4b5563;
+    margin-top:6px;
+  }
+  .mainGrid{
+    display:grid;
+    grid-template-columns:minmax(0, 820px);
+    gap:16px;
+    justify-content:start;
+    width:100%;
+  }
+  .canvasBox{
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:#fff;
+    overflow:hidden;
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+  }
+  @media (max-width:1050px){
+    .grid{grid-template-columns:1fr}
+    .mainGrid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="grid">
+    <div class="panel">
+      <div class="row">
+        <label for="sampleSelect">Sample ink / dye mixture</label>
+        <select id="sampleSelect"></select>
+      </div>
+
+      <div class="row">
+        <label for="solventSelect">Solvent</label>
+        <select id="solventSelect">
+          <option value="water">Water</option>
+          <option value="ethanol">Ethanol</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="speedRange">Animation speed</label>
+        <input id="speedRange" type="range" min="0.3" max="2.5" step="0.1" value="1" />
+        <div class="small"><span id="speedReadout">1.0×</span></div>
+      </div>
+
+      <div class="row">
+        <label for="zoomRange">Zoom detail scale</label>
+        <input id="zoomRange" type="range" min="1" max="3" step="0.1" value="1.8" />
+        <div class="small"><span id="zoomReadout">1.8×</span></div>
+      </div>
+
+      <div class="btnrow">
+        <button id="startBtn" class="primary">Start</button>
+        <button id="pauseBtn">Pause</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </div>
+
+    
+    <div class="panel">
+      <div class="mainGrid">
+        <div class="canvasBox">
+          <canvas id="zoomCanvas" width="820" height="760"></canvas>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:10px;"><button id="waterButton" style="padding:8px 14px;font-weight:bold;">Add Water</button>
+        <button id="baselineButton" style="padding:8px 14px;font-weight:bold;">Baseline: Pencil</button><button id="rfButton" style="padding:8px 14px;font-weight:bold;">Next Rf</button></div>
+        <div id="waterStatus" class="small" role="status" aria-live="polite">Use Add Water to choose the solvent depth.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+const samples = [
+  {
+    name: "Washable black pen",
+    initialColor: "#2f2f2f",
+    pigments: [
+      { name:"Blue dye", color:"#2374ff", rf:{water:0.88, ethanol:0.60}, moveBias:{water:0.82, ethanol:0.64} },
+      { name:"Red dye", color:"#e83f6f", rf:{water:0.58, ethanol:0.52}, moveBias:{water:0.58, ethanol:0.56} },
+      { name:"Yellow dye", color:"#f4c430", rf:{water:0.76, ethanol:0.42}, moveBias:{water:0.72, ethanol:0.44} }
+    ]
+  },
+  {
+    name: "Green felt tip",
+    initialColor: "#199c44",
+    pigments: [
+      { name:"Yellow pigment", color:"#f2c230", rf:{water:0.84, ethanol:0.50}, moveBias:{water:0.78, ethanol:0.50} },
+      { name:"Blue pigment", color:"#2276ff", rf:{water:0.62, ethanol:0.56}, moveBias:{water:0.63, ethanol:0.58} }
+    ]
+  },
+  {
+    name: "Permanent black marker",
+    initialColor: "#111111",
+    pigments: [
+      { name:"Purple resin dye", color:"#7e57c2", rf:{water:0.06, ethanol:0.71}, moveBias:{water:0.12, ethanol:0.72} },
+      { name:"Cyan dye", color:"#00a2c7", rf:{water:0.12, ethanol:0.58}, moveBias:{water:0.18, ethanol:0.62} },
+      { name:"Yellow dye", color:"#d9b400", rf:{water:0.03, ethanol:0.39}, moveBias:{water:0.08, ethanol:0.43} }
+    ]
+  },
+  {
+    name: "Brown food colouring",
+    initialColor: "#8a5a2b",
+    pigments: [
+      { name:"Orange component", color:"#f28c28", rf:{water:0.69, ethanol:0.54}, moveBias:{water:0.66, ethanol:0.55} },
+      { name:"Red component", color:"#c93c44", rf:{water:0.46, ethanol:0.49}, moveBias:{water:0.48, ethanol:0.48} },
+      { name:"Blue trace", color:"#2a62d5", rf:{water:0.22, ethanol:0.40}, moveBias:{water:0.26, ethanol:0.40} }
+    ]
+  },
+  {
+    name: "Blue, yellow and unknown (comparison)",
+    initialColor: "#199c44",
+    lanes: [
+      { label: "Blue", initialColor: "#2276ff" },
+      { label: "Yellow", initialColor: "#f2c230" },
+      { label: "Unknown", initialColor: "#199c44" }
+    ],
+    pigments: [
+      { name:"Blue reference", lane:0, color:"#2276ff", rf:{water:0.62, ethanol:0.68} },
+      { name:"Yellow reference", lane:1, color:"#f2c230", rf:{water:0.84, ethanol:0.40} },
+      { name:"Unknown – blue spot", lane:2, color:"#2276ff", rf:{water:0.62, ethanol:0.68} },
+      { name:"Unknown – yellow spot", lane:2, color:"#f2c230", rf:{water:0.84, ethanol:0.40} }
+    ]
+  },
+  {
+    name: "Food colours chromatogram (E131, E142, E133, E102, Food)",
+    initialColor: "#646464",
+    referenceLayout: true,
+    // Coordinates measured on the supplied 526 × 561 diagram.
+    // Its top border is used as the inferred final solvent front.
+    lanes: [
+      { label: "E131", initialColor: "#333333", xFraction: 0.16502947 },
+      { label: "E142", initialColor: "#585858", xFraction: 0.33398821 },
+      { label: "E133", initialColor: "#777777", xFraction: 0.49901768 },
+      { label: "E102", initialColor: "#969696", xFraction: 0.66797642 },
+      { label: "Food", initialColor: "#646464", xFraction: 0.83300589 }
+    ],
+    pigments: [
+      { name:"Spot-A", lane:0, color:"#333333", rf:{water:0.921325052, ethanol:0.921325052}, shapeX:0.85, shapeY:1.45 },
+      { name:"Spot-B", lane:1, color:"#585858", rf:{water:0.418219462, ethanol:0.418219462}, shapeX:1, shapeY:0.9 },
+      { name:"Spot-C", lane:2, color:"#777777", rf:{water:0.782608696, ethanol:0.782608696}, shapeX:1.15, shapeY:1.45 },
+      { name:"Spot-D", lane:3, color:"#969696", rf:{water:0.192546584, ethanol:0.192546584}, shapeX:0.6, shapeY:1.45 },
+      { name:"Spot-E", lane:4, color:"#777777", rf:{water:0.782608696, ethanol:0.782608696}, shapeX:1.1, shapeY:1.45 },
+      { name:"Spot-F", lane:4, color:"#505050", rf:{water:0.592132505, ethanol:0.592132505}, shapeX:0.65, shapeY:1.3 },
+      { name:"Spot-G", lane:4, color:"#969696", rf:{water:0.167701863, ethanol:0.167701863}, shapeX:0.6, shapeY:1.45 }
+    ]
+  }
+];
+
+const zoomCanvas = document.getElementById('zoomCanvas');
+const zctx = zoomCanvas.getContext('2d');
+
+const sampleSelect = document.getElementById('sampleSelect');
+const solventSelect = document.getElementById('solventSelect');
+const speedRange = document.getElementById('speedRange');
+const zoomRange = document.getElementById('zoomRange');
+const startBtn = document.getElementById('startBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+const speedReadout = document.getElementById('speedReadout');
+const zoomReadout = document.getElementById('zoomReadout');
+
+let currentSampleIndex = 0;
+let solvent = 'water';
+let running = false;
+let lastTs = 0;
+let elapsed = 0;
+let duration = 14;
+let particleSets = [];
+let rfOverlayIndex = -1;
+let baselineMode = 'pencil';
+let addWaterMode = false;
+let washMode = false;
+const normalPaper = { x:34, y:32, width:360, height:690, baseline:642, front:32, liquid:696 };
+const referenceScale = 400 / 509;
+const foodPaper = { x:34, y:104, width:400, height:543*referenceScale,
+  baseline:104+483*referenceScale, front:104, liquid:104+520*referenceScale, finalSolventDistanceCm:5.5 };
+function getPaper(){ return getCurrentSample().referenceLayout ? foodPaper : normalPaper; }
+let liquidLevel = normalPaper.liquid;
+const washDuration = 3;
+const waterButton = document.getElementById('waterButton');
+const waterStatus = document.getElementById('waterStatus');
+const rfButton = document.getElementById('rfButton');
+function setWaterStatus(message){ waterStatus.textContent = message; }
+function getWetTop(){
+  return washMode ? liquidLevel : liquidLevel + (getPaper().front - liquidLevel) * getFrontProgress();
+}
+function getWashProgress(){ return Math.min(elapsed / washDuration, 1); }
+
+function initControls(){
+  samples.forEach((s, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = s.name;
+    sampleSelect.appendChild(opt);
+  });
+
+  sampleSelect.addEventListener('change', () => {
+    currentSampleIndex = Number(sampleSelect.value);
+    resetSimulation();
+  });
+
+  solventSelect.addEventListener('change', () => {
+    solvent = solventSelect.value;
+    resetSimulation();
+  });
+
+  speedRange.addEventListener('input', () => {
+    speedReadout.textContent = Number(speedRange.value).toFixed(1) + '×';
+  });
+
+  zoomRange.addEventListener('input', () => {
+    zoomReadout.textContent = Number(zoomRange.value).toFixed(1) + '×';
+  });
+
+  startBtn.addEventListener('click', () => { if(elapsed < (washMode ? washDuration : duration)) running = true; });
+  pauseBtn.addEventListener('click', () => { running = false; });
+  resetBtn.addEventListener('click', resetSimulation);
+}
+
+function getCurrentSample(){
+  return samples[currentSampleIndex];
+}
+
+function getLanes(sample){
+  return sample.lanes || [{ label: "", initialColor: sample.initialColor }];
+}
+function laneX(sample, laneIndex, px, pw){
+  return px + pw * (getLanes(sample)[laneIndex].xFraction ?? ((laneIndex + 0.5) / getLanes(sample).length));
+}
+
+function getFrontProgress(){
+  return Math.min(elapsed / duration, 1);
+}
+
+function buildParticles(){
+  const sample = getCurrentSample();
+  particleSets = sample.pigments.map((pigment, pigmentIndex) => {
+    const pts = [];
+    const count = 160;
+    for(let i = 0; i < count; i++){
+      const angle = Math.random() * Math.PI * 2;
+      const radius = Math.sqrt(Math.random()) * (sample.referenceLayout ? 10 : 18); // compact circular blob
+      pts.push({
+        size: 4.6 + Math.random() * 1.2,
+        phase: Math.random() * Math.PI * 2,
+        wobble: 0.7 + Math.random() * 0.6,
+        pigmentIndex,
+        startDX: Math.cos(angle) * radius * (pigment.shapeX ?? 1),
+        startDY: Math.sin(angle) * radius * (pigment.shapeY ?? 1)
+      });
+    }
+    // Keep the centre of each spot on its exact nominal travel position.
+    const meanX = pts.reduce((sum, pt) => sum + pt.startDX, 0) / count;
+    const meanY = pts.reduce((sum, pt) => sum + pt.startDY, 0) / count;
+    pts.forEach(pt => { pt.startDX -= meanX; pt.startDY -= meanY; });
+    return pts;
+  });
+}
+function resetSimulation(){
+  running = false;
+  lastTs = 0;
+  elapsed = 0;
+  rfOverlayIndex = -1;
+  liquidLevel = getPaper().liquid;
+  washMode = false;
+  addWaterMode = false;
+  waterButton.textContent = 'Add Water';
+  rfButton.disabled = false;
+  setWaterStatus('Use Add Water to choose the solvent depth.');
+  buildParticles();
+  draw();
+}
+
+function drawMain(){}
+
+
+
+
+
+
+zoomCanvas.addEventListener('click', (e) => {
+  if(!addWaterMode) return;
+  const rect = zoomCanvas.getBoundingClientRect();
+  // Convert CSS display coordinates to canvas coordinates, even on a small screen.
+  const x = (e.clientX - rect.left) * zoomCanvas.width / rect.width;
+  const y = (e.clientY - rect.top) * zoomCanvas.height / rect.height;
+  const paper = getPaper();
+  if(x < paper.x || x > paper.x + paper.width || y < paper.y || y > paper.y + paper.height){
+    setWaterStatus('Click inside the chromatography paper to place the solvent level.');
+    return;
+  }
+  liquidLevel = Math.max(paper.y + 10, Math.min(paper.y + paper.height - 5, y));
+  washMode = liquidLevel <= paper.baseline;
+  elapsed = 0;
+  lastTs = 0;
+  rfOverlayIndex = -1;
+  buildParticles();
+  // A submerged spot begins to wash away as soon as the solvent is added.
+  running = washMode;
+  rfButton.disabled = washMode;
+  addWaterMode = false;
+  waterButton.textContent = 'Add Water';
+  setWaterStatus(washMode ? 'Solvent too deep: the ink is washing into the solvent.' :
+    'Solvent below the baseline. Press Start to run the chromatography.');
+  draw();
+});
+
+// Interpolate between the mixed ink colour and each separated dye colour.
+function mixInkColor(from, to, amount){
+  const a = parseInt(from.slice(1), 16);
+  const b = parseInt(to.slice(1), 16);
+  const channels = [16, 8, 0].map(shift => {
+    const start = (a >> shift) & 255;
+    const end = (b >> shift) & 255;
+    return Math.round(start + (end - start) * amount);
+  });
+  return `rgb(${channels.join(',')})`;
+}
+
+function drawZoom(){
+  const sample = getCurrentSample();
+  const zoom = Number(zoomRange.value);
+
+  zctx.clearRect(0,0,zoomCanvas.width,zoomCanvas.height);
+  zctx.fillStyle = '#ffffff';
+  zctx.fillRect(0,0,zoomCanvas.width,zoomCanvas.height);
+
+  const { x:px, y:py, width:pw, height:ph, baseline:baselineZoomY } = getPaper();
+
+  zctx.fillStyle = '#fcfbf4';
+  zctx.fillRect(px, py, pw, ph);
+  zctx.strokeStyle = '#c9c6b8';
+  zctx.lineWidth = 2;
+  zctx.strokeRect(px, py, pw, ph);
+
+  const wetTop = getWetTop();
+  const washProgress = washMode ? getWashProgress() : 0;
+  const solventFill = solvent === 'water' ? 'rgba(130,200,255,0.22)' : 'rgba(170,210,255,0.18)';
+  // The capillary wet region and the bulk liquid are separate.
+  zctx.fillStyle = solventFill;
+  zctx.fillRect(px, wetTop, pw, py + ph - wetTop);
+  zctx.fillStyle = solvent === 'water' ? 'rgba(80,165,235,0.24)' : 'rgba(140,190,230,0.23)';
+  zctx.fillRect(px, liquidLevel, pw, py + ph - liquidLevel);
+
+  if(washMode && washProgress > 0){
+    // Ink disperses throughout the bulk solvent instead of travelling up the paper.
+    zctx.save();
+    zctx.beginPath();
+    zctx.rect(px, liquidLevel, pw, py + ph - liquidLevel);
+    zctx.clip();
+    const c = sample.initialColor;
+    const tint = Math.round(65 * washProgress).toString(16).padStart(2,'0');
+    zctx.fillStyle = c + tint;
+    zctx.fillRect(px, liquidLevel, pw, py + ph - liquidLevel);
+    zctx.restore();
+  }
+
+  zctx.strokeStyle = '#1d9bf0';
+  zctx.lineWidth = 2;
+  zctx.beginPath();
+  zctx.moveTo(px, liquidLevel);
+  zctx.lineTo(px + pw, liquidLevel);
+  zctx.stroke();
+  if(!washMode && wetTop < liquidLevel - 1){
+    zctx.setLineDash([8,6]);
+    zctx.beginPath();
+    zctx.moveTo(px, wetTop);
+    zctx.lineTo(px + pw, wetTop);
+    zctx.stroke();
+    zctx.setLineDash([]);
+  }
+
+  const lanes = getLanes(sample);
+
+  // Pigments stay on the start line until the solvent reaches it.
+  const solventHasReachedStartLine = !washMode && wetTop <= baselineZoomY;
+  const wettedDistancePastStartLine = solventHasReachedStartLine ? (baselineZoomY - wetTop) : 0;
+
+  const centres = [];
+
+  // The original spot is the colour of the mixed ink, not the last dye drawn.
+  // Reveal the individual colours smoothly as their travel distances diverge.
+  const particleRadius = (sample.referenceLayout ? 3.5 : 6.8) * zoom * 0.82;
+  const laneBlends = lanes.map((lane, i) => {
+    const rfValues = sample.pigments.filter(p => (p.lane ?? 0) === i).map(p => p.rf[solvent]);
+    const spread = wettedDistancePastStartLine * (Math.max(...rfValues) - Math.min(...rfValues));
+    const revealStart = 6;
+    const revealEnd = 18 + 2 * particleRadius;
+    const reveal = Math.max(0, Math.min(1, (spread - revealStart) / (revealEnd - revealStart)));
+    return reveal * reveal * (3 - 2 * reveal);
+  });
+
+  if(washMode){
+    // Diffusion is visualised with deterministic spreading and fading particles.
+    // At the end, only the tinted liquid remains; no measurable spots are left.
+    if(washProgress < 1){
+      const t = washProgress;
+      zctx.save();
+      zctx.beginPath();
+      // Allow the initial spot to retain its shape at the moment of immersion.
+      zctx.rect(px, Math.min(liquidLevel, baselineZoomY - 40 * (1-t)), pw,
+        py + ph - Math.min(liquidLevel, baselineZoomY - 40 * (1-t)));
+      zctx.clip();
+      zctx.globalAlpha = 0.20 * Math.pow(1-t, 5);
+      particleSets.forEach((set, i) => {
+        const laneIndex = sample.pigments[i].lane ?? 0;
+        const startX = laneX(sample, laneIndex, px, pw);
+        zctx.fillStyle = lanes[laneIndex].initialColor;
+        set.forEach(pt => {
+        const x = startX + pt.startDX + Math.cos(pt.phase) * 145 * t * pt.wobble;
+        const targetY = liquidLevel + (py + ph - liquidLevel) * (0.15 + 0.8 * (Math.sin(pt.phase)+1)/2);
+        const y = (baselineZoomY + pt.startDY) * (1-t) + targetY * t;
+        zctx.beginPath();
+        zctx.arc(x, y, particleRadius * (1 + 0.4*t), 0, Math.PI * 2);
+        zctx.fill();
+        });
+      });
+      zctx.restore();
+    }
+  } else sample.pigments.forEach((pigment, pIndex) => {
+    const activeSet = particleSets[pIndex];
+    const rf = pigment.rf[solvent];
+    const radius = particleRadius;
+    const laneIndex = pigment.lane ?? 0;
+    const startX = laneX(sample, laneIndex, px, pw);
+    const initialColor = lanes[laneIndex].initialColor;
+    const colourBlend = laneBlends[laneIndex];
+    const displayColor = colourBlend === 0 ? initialColor :
+      colourBlend === 1 ? pigment.color : mixInkColor(initialColor, pigment.color, colourBlend);
+
+    // Smooth pickup so the blob does not squash when the solvent first reaches the baseline.
+    // For the first few pixels after contact, do not clamp to the solvent front yet.
+    const pickupBlend = Math.max(0, Math.min(1, wettedDistancePastStartLine / 18));
+    const travelY = wettedDistancePastStartLine * rf;
+
+    let sumX = 0;
+    let sumY = 0;
+
+    activeSet.forEach((pt) => {
+      const x = startX + pt.startDX;
+      let y = baselineZoomY + pt.startDY - travelY;
+
+      // Only begin enforcing "not above solvent line" gradually after pickup has started.
+      if (solventHasReachedStartLine && pickupBlend > 0){
+        const unclampedY = y;
+        const clampedY = Math.max(y, wetTop + radius + 2);
+        y = unclampedY * (1 - pickupBlend) + clampedY * pickupBlend;
+      }
+
+      zctx.globalAlpha = 0.20;
+      zctx.fillStyle = displayColor;
+      zctx.beginPath();
+      zctx.arc(x, y, radius, 0, Math.PI * 2);
+      zctx.fill();
+
+      sumX += x;
+      sumY += y;
+    });
+
+    centres.push({
+      name: pigment.name,
+      color: pigment.color,
+      x: sumX / activeSet.length,
+      y: sumY / activeSet.length,
+      rf: rf,
+      pigmentDistance: Math.max(0, baselineZoomY - (sumY / activeSet.length)),
+      solventDistance: wettedDistancePastStartLine
+    });
+  });
+
+  zctx.globalAlpha = 1;
+
+  
+  if (baselineMode === 'pencil'){
+    zctx.strokeStyle = '#6b7280';
+    zctx.lineWidth = 2;
+    zctx.beginPath();
+    zctx.moveTo(px, baselineZoomY);
+    zctx.lineTo(px+pw, baselineZoomY);
+    zctx.stroke();
+  } else {
+    // Ink baseline (black) that smudges upward when solvent reaches it
+    const smudgeHeight = Math.min(60, wettedDistancePastStartLine * 1.5);
+    
+    // Draw original baseline
+    zctx.strokeStyle = '#000000';
+    zctx.lineWidth = 2;
+    zctx.beginPath();
+    zctx.moveTo(px, baselineZoomY);
+    zctx.lineTo(px+pw, baselineZoomY);
+    zctx.stroke();
+
+    if (solventHasReachedStartLine){
+      const grad = zctx.createLinearGradient(px, baselineZoomY, px, baselineZoomY - smudgeHeight);
+      grad.addColorStop(0, 'rgba(0,0,0,0.8)');
+      grad.addColorStop(0.3, 'rgba(0,0,0,0.4)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+      zctx.fillStyle = grad;
+      zctx.fillRect(px, baselineZoomY - smudgeHeight, pw, smudgeHeight);
+    }
+  }
+
+
+  // Reference labels remain visible even after the inks have moved.
+  if(sample.lanes){
+    zctx.save();
+    zctx.textAlign = 'center';
+    zctx.font = lanes.length > 4 ? 'bold 13px Arial' : 'bold 15px Arial';
+    zctx.fillStyle = '#334155';
+    lanes.forEach((lane, i) => {
+      const x = laneX(sample, i, px, pw);
+      if(sample.referenceLayout){
+        zctx.strokeStyle = '#475569';
+        zctx.lineWidth = 1.5;
+        zctx.beginPath();
+        zctx.moveTo(x-4, baselineZoomY-4); zctx.lineTo(x+4, baselineZoomY+4);
+        zctx.moveTo(x+4, baselineZoomY-4); zctx.lineTo(x-4, baselineZoomY+4);
+        zctx.stroke();
+      }
+      zctx.fillText(lane.label, x, baselineZoomY + (sample.referenceLayout ? 25 : 43));
+    });
+    zctx.restore();
+  }
+
+  if(sample.referenceLayout && !washMode && getFrontProgress() >= 1){
+    zctx.save();
+    zctx.textAlign = 'center';
+    zctx.font = '12px Arial';
+    zctx.fillStyle = '#334155';
+    centres.forEach(c => zctx.fillText(c.name, c.x, c.y + 25));
+    zctx.restore();
+  }
+
+  // The Rf working area is outside the paper, with space for the full fraction.
+  const panelX = 520, panelY = 32, panelW = 278;
+  zctx.fillStyle = '#f8fafc';
+  zctx.fillRect(panelX, panelY, panelW, 460);
+  zctx.strokeStyle = '#d1d5db';
+  zctx.lineWidth = 1;
+  zctx.strokeRect(panelX, panelY, panelW, 460);
+  zctx.fillStyle = '#1f2937';
+  zctx.font = 'bold 23px Arial';
+  zctx.fillText('Rf calculation', panelX + 18, panelY + 35);
+
+  if (rfOverlayIndex >= 0 && rfOverlayIndex < centres.length && wettedDistancePastStartLine > 0){
+    const c = centres[rfOverlayIndex];
+    // Calibrate the reference diagram to 5.5 cm from baseline to final front.
+    const paper = getPaper();
+    const pixelsPerCm = paper.finalSolventDistanceCm ?
+      (paper.baseline - paper.front) / paper.finalSolventDistanceCm : 20;
+    const num = (c.pigmentDistance/pixelsPerCm).toFixed(1);
+    const den = (c.solventDistance/pixelsPerCm).toFixed(1);
+
+    // Mark the selected spot's centre and measure from the baseline.
+    const bx = c.x + (sample.referenceLayout ? 25 : 43);
+    zctx.strokeStyle = '#111827';
+    zctx.lineWidth = 2;
+    zctx.setLineDash([4,4]);
+    zctx.beginPath();
+    zctx.moveTo(c.x, c.y);
+    zctx.lineTo(bx, c.y);
+    zctx.stroke();
+    zctx.setLineDash([]);
+    zctx.beginPath();
+    zctx.moveTo(bx - 5, c.y);
+    zctx.lineTo(bx + 5, c.y);
+    zctx.moveTo(bx, c.y);
+    zctx.lineTo(bx, baselineZoomY);
+    zctx.moveTo(bx - 5, baselineZoomY);
+    zctx.lineTo(bx + 5, baselineZoomY);
+    zctx.stroke();
+    zctx.fillStyle = '#111827';
+    zctx.beginPath();
+    zctx.arc(c.x, c.y, 3, 0, Math.PI * 2);
+    zctx.fill();
+    zctx.font = 'bold 14px Arial';
+    zctx.fillText('d', bx + 5, (c.y + baselineZoomY) / 2);
+
+    // Solvent-front measurement is outside the right edge of the paper.
+    const mx = px + pw + 22;
+    zctx.strokeStyle = '#0369a1';
+    zctx.lineWidth = 2;
+    zctx.beginPath();
+    zctx.moveTo(px + pw, wetTop);
+    zctx.lineTo(mx, wetTop);
+    zctx.lineTo(mx, baselineZoomY);
+    zctx.lineTo(px + pw, baselineZoomY);
+    zctx.stroke();
+    zctx.fillStyle = '#0369a1';
+    zctx.font = sample.referenceLayout ? 'bold 12px Arial' : 'bold 15px Arial';
+    zctx.fillText(`${den} cm`, mx + 5, (wetTop + baselineZoomY) / 2);
+
+    const tx = panelX + 18;
+    zctx.fillStyle = c.color;
+    zctx.beginPath();
+    zctx.arc(tx + 8, panelY + 68, 8, 0, Math.PI * 2);
+    zctx.fill();
+    zctx.fillStyle = '#111827';
+    zctx.font = 'bold 16px Arial';
+    zctx.fillText(c.name, tx + 24, panelY + 74);
+    zctx.font = '13px Arial';
+    zctx.fillStyle = '#64748b';
+    zctx.fillText(`Spot ${rfOverlayIndex + 1} of ${centres.length}`, tx, panelY + 96);
+
+    zctx.font = '15px Arial';
+    zctx.fillStyle = '#111827';
+    zctx.fillText('Distance moved by spot (d)', tx, panelY + 135);
+    zctx.font = 'bold 23px Arial';
+    zctx.fillText(`${num} cm`, tx, panelY + 163);
+    zctx.font = '15px Arial';
+    zctx.fillStyle = '#0369a1';
+    zctx.fillText('Distance moved by solvent', tx, panelY + 202);
+    zctx.font = 'bold 23px Arial';
+    zctx.fillText(`${den} cm`, tx, panelY + 230);
+
+    zctx.fillStyle = '#111827';
+    zctx.font = 'bold 22px Arial';
+    zctx.fillText('Rf =', tx, panelY + 303);
+    zctx.save();
+    zctx.textAlign = 'center';
+    const fractionX = tx + 143;
+    zctx.fillText(`${num} cm`, fractionX, panelY + 286);
+    zctx.strokeStyle = '#111827';
+    zctx.lineWidth = 2;
+    zctx.beginPath();
+    zctx.moveTo(fractionX - 64, panelY + 298);
+    zctx.lineTo(fractionX + 64, panelY + 298);
+    zctx.stroke();
+    zctx.fillText(`${den} cm`, fractionX, panelY + 325);
+    zctx.restore();
+    zctx.font = 'bold 32px Arial';
+    const result = Number(den) > 0 ? (Number(num)/Number(den)).toFixed(2) : '—';
+    zctx.fillText(`= ${result}`, tx + 54, panelY + 385);
+    zctx.font = '14px Arial';
+    zctx.fillStyle = '#64748b';
+    zctx.fillText('Rf has no units.', tx, panelY + 422);
+  } else {
+    zctx.font = '16px Arial';
+    zctx.fillStyle = '#475569';
+    zctx.fillText(washMode ? 'No measurable spots remain.' : 'Run the chromatography,', panelX + 18, panelY + 78);
+    if(!washMode){
+      zctx.fillText('then select Next Rf.', panelX + 18, panelY + 103);
+      zctx.font = 'bold 18px Arial';
+      zctx.fillText('Rf =', panelX + 18, panelY + 175);
+      zctx.save();
+      zctx.textAlign = 'center';
+      zctx.font = '14px Arial';
+      zctx.fillText('distance moved by spot', panelX + 166, panelY + 161);
+      zctx.strokeStyle = '#475569';
+      zctx.beginPath();
+      zctx.moveTo(panelX + 77, panelY + 170);
+      zctx.lineTo(panelX + 255, panelY + 170);
+      zctx.stroke();
+      zctx.fillText('distance moved by solvent', panelX + 166, panelY + 190);
+      zctx.restore();
+    }
+  }
+}
+function draw(){
+  drawZoom();
+}
+
+function animate(ts){
+  if(!lastTs) lastTs = ts;
+  const dt = (ts - lastTs) / 1000;
+  lastTs = ts;
+
+  if(running){
+    const endTime = washMode ? washDuration : duration;
+    elapsed = Math.min(endTime, elapsed + dt * Number(speedRange.value));
+    if(elapsed >= endTime){
+      running = false;
+      if(washMode) setWaterStatus('The ink has washed into the solvent. No spots remain to calculate Rf. Reset to try again.');
+    }
+  }
+
+  draw();
+  requestAnimationFrame(animate);
+}
+
+initControls();
+speedReadout.textContent = Number(speedRange.value).toFixed(1) + '×';
+zoomReadout.textContent = Number(zoomRange.value).toFixed(1) + '×';
+buildParticles();
+draw();
+requestAnimationFrame(animate);
+
+
+
+
+document.getElementById('waterButton').addEventListener('click', () => {
+  addWaterMode = true;
+  running = false;
+  waterButton.textContent = 'Click to place water';
+  setWaterStatus('Click on the paper at the desired solvent level. Try above or below the baseline.');
+});
+
+document.getElementById('baselineButton').addEventListener('click', () => {
+  baselineMode = baselineMode === 'pencil' ? 'ink' : 'pencil';
+  document.getElementById('baselineButton').textContent =
+    baselineMode === 'pencil' ? 'Baseline: Pencil' : 'Baseline: Ink';
+  draw();
+});
+
+document.getElementById('rfButton').addEventListener('click', () => {
+  const sample = getCurrentSample();
+  const { x:px, y:py, width:pw, height:ph, baseline:baselineZoomY } = getPaper();
+  if(washMode) return;
+  const wetTop = getWetTop();
+
+  if (baselineZoomY - wetTop <= 0) {
+    alert('Start the run first so there is a solvent front to measure.');
+    return;
+  }
+
+  rfOverlayIndex += 1;
+  if (rfOverlayIndex >= sample.pigments.length) {
+    rfOverlayIndex = 0;
+  }
+  draw();
+});
+
+</script>
+</body>
+</html>
