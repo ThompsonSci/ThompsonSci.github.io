@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ionic vs Covalent Melting Point Simulator</title>
+  <style>
+    :root{ --bg:#f6f8fb; --panel:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; }
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      background: radial-gradient(1200px 800px at 10% 10%, #ffffff, var(--bg));
+      color:var(--ink);
+    }
+    .wrap{
+      max-width:1100px;
+      margin:18px auto;
+      padding:14px;
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:14px;
+    }
+    .card{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius:14px;
+      box-shadow:0 8px 30px rgba(15,23,42,0.06);
+      overflow:hidden;
+    }
+    .left{padding:14px;}
+    h1{font-size:18px;margin:0 0 8px;}
+    .sub{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.35;}
+    .row{display:flex;align-items:center;gap:10px;margin:10px 0;}
+    label{font-size:13px;color:var(--muted);min-width:120px;}
+    input[type="range"]{width:100%;}
+    .btns{display:flex;gap:10px;margin-top:10px;}
+    button{
+      border:1px solid var(--line);
+      background:#fff;
+      padding:9px 10px;
+      border-radius:10px;
+      cursor:pointer;
+      color:var(--ink);
+      font-weight:600;
+      font-size:13px;
+      flex:1;
+    }
+    button:hover{border-color:#94a3b8;}
+    canvas{display:block;width:100%;height:560px;}
+    .footer{
+      padding:10px 14px 12px;
+      border-top:1px solid var(--line);
+      font-size:12.5px;
+      color:var(--muted);
+      background:#fbfdff;
+    }
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size:12px;
+      padding:2px 6px;
+      border:1px solid var(--line);
+      border-bottom-width:2px;
+      border-radius:6px;
+      background:#fff;
+      color:#334155;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card left">
+      <h1>Ionic vs Covalent: melting point contrast</h1>
+      <p class="sub">
+        Covalent molecules experience <b>weak intermolecular forces</b>. At low temperature they stay “locked” into an ordered structure
+        (vibrating but not sliding). Above a threshold, they overcome those forces and <b>flow past each other</b>.
+      </p>
+
+      <div class="row">
+        <label for="temp">Temperature</label>
+        <input id="temp" type="range" min="0" max="250" step="1" value="20" />
+      </div>
+
+      <div class="row" style="margin-top:4px;">
+        <label>Readout</label>
+        <div id="readout" style="font-weight:700;">20&nbsp;°C</div>
+      </div>
+
+      <div class="btns">
+        <button id="heatBtn" aria-pressed="false">Heat: OFF</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+
+      <p class="sub" style="margin-top:12px;">
+        Keyboard: <span class="kbd">Space</span> toggles heat, <span class="kbd">R</span> resets.
+      </p>
+    </div>
+
+    <div class="card">
+      <canvas id="sim" width="900" height="560"></canvas>
+      <div class="footer">
+        Liquid covalent motion: <b>dense short-range cohesion</b> + <b>hard-core collisions</b> + <b>non-repeating flow field</b>.
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('sim');
+  const ctx = canvas.getContext('2d');
+
+  const tempSlider = document.getElementById('temp');
+  const readout = document.getElementById('readout');
+  const heatBtn = document.getElementById('heatBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  const TEACH_MP_COV = 90;
+  const MP_ION = 801;
+
+  let temperature = Number(tempSlider.value);
+  let heating = false;
+
+  const rnd = (a,b)=>a + Math.random()*(b-a);
+  const clamp = (v,a,b)=>Math.max(a, Math.min(b,v));
+
+  // Standard normal (Gaussian) random number for non-repeating vibration/noise
+  function randn(){
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+  }
+
+  function setReadout(){ readout.innerHTML = `${Math.round(temperature)}&nbsp;°C`; }
+  setReadout();
+
+  function toggleHeat(){
+    heating = !heating;
+    heatBtn.textContent = `Heat: ${heating ? 'ON' : 'OFF'}`;
+    heatBtn.setAttribute('aria-pressed', heating ? 'true' : 'false');
+  }
+  function resetAll(){
+    heating = false;
+    heatBtn.textContent = 'Heat: OFF';
+    heatBtn.setAttribute('aria-pressed','false');
+    temperature = 20;
+    tempSlider.value = String(temperature);
+    setReadout();
+    initParticles();
+  }
+
+  tempSlider.addEventListener('input', () => { temperature = Number(tempSlider.value); setReadout(); });
+  heatBtn.addEventListener('click', toggleHeat);
+  resetBtn.addEventListener('click', resetAll);
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); toggleHeat(); }
+    if (e.key.toLowerCase() === 'r') resetAll();
+  });
+
+  // ---------- Geometry ----------
+  const scene = { thermoX: 40, thermoY: 80, thermoW: 54, thermoH: 380 };
+
+  function tubeRects(){
+    const x0 = scene.thermoX + scene.thermoW + 40;
+    const y0 = 70;
+    const w = 300, h = 410, gap = 54;
+    return {
+      ionic:   { x:x0,           y:y0, w, h },
+      covalent:{ x:x0 + w + gap, y:y0, w, h }
+    };
+  }
+
+  function tubeInterior(rect){
+    const insetX = 12, insetTop = 22, insetBottom = 34;
+    const pad = 12;
+    return {
+      left: rect.x + insetX + pad,
+      right: rect.x + rect.w - insetX - pad,
+      top: rect.y + insetTop + pad,
+      bottom: rect.y + rect.h - insetBottom - pad
+    };
+  }
+
+  // ---------- Particles ----------
+  let ionicIons = [];
+  let mols = [];
+
+  function initParticles(){
+    const { ionic, covalent } = tubeRects();
+
+    // Ionic lattice (clear alternating grid, no overlap)
+    ionicIons = [];
+    const bottomBandH = 175;
+    const ionBand = { x: ionic.x, y: ionic.y + ionic.h - bottomBandH, w: ionic.w, h: bottomBandH };
+
+    const ionR = 11;
+    // Choose spacing comfortably above 2*R so overlaps are impossible even at high vibration after constraint solving.
+    const sx = ionR * 2.55;
+    const sy = ionR * 2.55;
+
+    const marginX = 40;
+    const marginY = 26;
+
+    const availW = ionBand.w - 2*marginX;
+    const availH = ionBand.h - 2*marginY;
+
+    const cols = Math.max(2, Math.floor(availW / sx) + 1);
+    const rows = Math.max(2, Math.floor(availH / sy) + 1);
+
+    const startX = ionBand.x + marginX + (availW - (cols-1)*sx) * 0.5;
+    const startYI = ionBand.y + marginY + (availH - (rows-1)*sy) * 0.5;
+
+    for (let r=0; r<rows; r++){
+      for (let c=0; c<cols; c++){
+        const ax = startX + c*sx;
+        const ay = startYI + r*sy;
+        const q = ((r + c) % 2 === 0) ? +1 : -1; // clear alternation
+
+        if (ax > ionic.x + 26 && ax < ionic.x + ionic.w - 26){
+          ionicIons.push({
+            ax, ay,
+            x: ax, y: ay,
+            q,
+            // stochastic vibration state (Ornstein–Uhlenbeck around anchor)
+            ox: 0, oy: 0,
+            vox: 0, voy: 0
+          });
+        }
+      }
+    }
+
+    // Covalent molecules: dense slab at bottom
+    mols = [];
+    const b = tubeInterior(covalent);
+
+    const R = 14;
+    const spacingX = R*2.08;   // tighter packing (liquid-like)
+    const spacingY = R*1.86;
+
+    const slabHeight = 155;
+    const startY = b.bottom - slabHeight + R + 6;
+    let row = 0;
+
+    for (let y = startY; y <= b.bottom - R - 6; y += spacingY, row++){
+      const xOffset = (row % 2) ? spacingX*0.5 : 0;
+      for (let x = b.left + R + 4 + xOffset; x <= b.right - R - 4; x += spacingX){
+        mols.push({
+          x, y,
+          vx: 0, vy: 0,
+          rot: rnd(0,6.283),
+          vrot: rnd(-0.6,0.6),
+          R,
+          vph1: rnd(0,6.283),
+          vph2: rnd(0,6.283),
+        });
+      }
+    }
+    // Keep a stable count
+    mols.sort((a,b)=>b.y-a.y);
+    mols = mols.slice(0, 50);
+  }
+
+  initParticles();
+
+  // ---------- Temperature helpers ----------
+  function tFrac(){ return clamp(temperature/250, 0, 1); }
+  function meltFactor(){
+    const w = 10;
+    const x = (temperature - TEACH_MP_COV) / w;
+    return clamp(0.5 + 0.5 * Math.tanh(x), 0, 1);
+  }
+
+  // ---------- Visual vibration ----------
+  function covVibAmp(){ return 0.4 + 2.8*tFrac(); }
+  function covVibOmega(){ return 5.5 + 7.5*tFrac(); }
+
+  // ---------- Covalent dynamics ----------
+  // We keep cohesion in the liquid (to stay dense), but remove shear-lock and use a non-repeating flow field.
+  function viscositySolid(){ return 7.2; }
+  function viscosityLiquid(){ return 2.05; }
+
+  function gravitySolid(){ return 140; }
+  function gravityLiquid(){ return 1000; } // reduced -> less "settling"
+
+  function vmaxSolid(){ return 95; }
+  function vmaxLiquid(){ return 240; }
+
+  // Cohesion model: preferred separation d0 ~ 2.05R, with cutoff ~ 2.8R
+  function cohesionK_solid(){ return 850; }
+  function cohesionK_liquid(){ return 240; } // enough to keep them close, not enough to crystallise
+
+  function coreRepelK(){ return 2600; }
+
+  // Flow field strength (drives non-repeating fluid-like motion post-melt)
+  function flowStrength(){ return 0.0 + 520 * meltFactor(); } // 0 in solid, strong in liquid
+  function brownianA(){ return 40 + 80 * meltFactor() + 70*tFrac(); } // small in solid, moderate in liquid
+
+  function wallRestitution(m){ return 0.22 + 0.18*m; }
+
+  function collideWithWalls(p, b, m){
+    const e = wallRestitution(m);
+    if (p.x - p.R < b.left){ p.x = b.left + p.R; if (p.vx < 0) p.vx = -p.vx * e; }
+    if (p.x + p.R > b.right){ p.x = b.right - p.R; if (p.vx > 0) p.vx = -p.vx * e; }
+    if (p.y - p.R < b.top){ p.y = b.top + p.R; if (p.vy < 0) p.vy = -p.vy * e; }
+    if (p.y + p.R > b.bottom){
+      p.y = b.bottom - p.R;
+      if (p.vy > 0) p.vy = -p.vy * e;
+      p.vx *= 0.965;
+    }
+  }
+
+  // Non-repeating “flow” (smooth, position-dependent, time-dependent):
+  // Built from incommensurate frequencies so it doesn't settle into loops.
+  function flowAccel(x, y, t){
+    // scale coords to a small domain
+    const sx = x * 0.018;
+    const sy = y * 0.018;
+
+    // use irrational-ish multipliers
+    const a1 = 1.6180339887;
+    const a2 = 1.4142135623;
+    const a3 = 1.7320508076;
+
+    const tt = t * 0.35;
+
+    // pseudo-curl-ish field:
+    // ax = d/dy psi, ay = -d/dx psi for a synthetic streamfunction psi
+    const psi =
+      Math.sin(sx*a1 + tt*0.97) +
+      0.7*Math.cos(sy*a2 - tt*1.13) +
+      0.55*Math.sin((sx+sy)*a3 + tt*0.61) +
+      0.35*Math.cos((sx*0.7 - sy*1.1) + tt*0.41);
+
+    // approximate derivatives with analytic-ish mixes (not exact, but smooth)
+    const dpsi_dx =
+      a1*Math.cos(sx*a1 + tt*0.97) +
+      0.55*a3*Math.cos((sx+sy)*a3 + tt*0.61) +
+      0.35*0.7*(-Math.sin((sx*0.7 - sy*1.1) + tt*0.41));
+
+    const dpsi_dy =
+      -0.7*a2*Math.sin(sy*a2 - tt*1.13) +
+      0.55*a3*Math.cos((sx+sy)*a3 + tt*0.61) +
+      0.35*(-1.1)*(-Math.sin((sx*0.7 - sy*1.1) + tt*0.41));
+
+    // curl-style acceleration
+    return { ax: dpsi_dy, ay: -dpsi_dx, psi };
+  }
+
+  function stepCovalent(dt, bounds, timeSeconds){
+    const m = meltFactor();
+
+    const eta = viscositySolid()*(1-m) + viscosityLiquid()*m;
+    const g = gravitySolid()*(1-m) + gravityLiquid()*m;
+    const vmax = vmaxSolid()*(1-m) + vmaxLiquid()*m;
+
+    const Kcore = coreRepelK();
+    const Kcoh = cohesionK_solid()*(1-m) + cohesionK_liquid()*m;
+
+    const flowS = flowStrength();
+    const aB = brownianA();
+
+    // preferred spacing and cutoff
+    const R = mols[0]?.R ?? 14;
+    const d0 = 2.05 * R;     // preferred separation
+    const dCut = 2.85 * R;   // beyond this, no cohesion
+
+    // More substeps in liquid -> stable dense collisions
+    const subSteps = (m > 0.5) ? 7 : 5;
+    const h = dt / subSteps;
+
+    for (let s=0; s<subSteps; s++){
+      // forces
+      for (const p of mols){
+        p.fx = 0;
+        p.fy = g;
+      }
+
+      // pair interactions: hard-core + cohesion around d0
+      for (let i=0; i<mols.length; i++){
+        const a = mols[i];
+        for (let j=i+1; j<mols.length; j++){
+          const b = mols[j];
+
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let d2 = dx*dx + dy*dy;
+          if (d2 === 0){ dx=(Math.random()-0.5)*0.001; dy=(Math.random()-0.5)*0.001; d2=dx*dx+dy*dy; }
+
+          const d = Math.sqrt(d2);
+          const nx = dx/d, ny = dy/d;
+
+          const minD = a.R + b.R;
+
+          // hard-core repulsion if overlapping
+          if (d < minD){
+            const overlap = (minD - d);
+            const f = Kcore * overlap;
+            const fx = -f * nx;
+            const fy = -f * ny;
+            a.fx += fx; a.fy += fy;
+            b.fx -= fx; b.fy -= fy;
+          }
+
+          // cohesion (spring to d0) in a finite range: keeps liquid dense
+          if (d > minD*1.02 && d < dCut){
+            const disp = (d - d0);     // negative -> too close, positive -> too far
+            const f = -Kcoh * disp;    // pulls toward d0
+            // taper to zero near cutoff
+            const taper = 1 - (d - minD*1.02) / (dCut - minD*1.02);
+            const ff = f * taper;
+
+            const fx = ff * nx;
+            const fy = ff * ny;
+            a.fx += fx; a.fy += fy;
+            b.fx -= fx; b.fy -= fy;
+          }
+        }
+      }
+
+      // integrate
+      for (const p of mols){
+        // flow field only matters as it melts (non-repeating advection)
+        let axFlow = 0, ayFlow = 0;
+        if (flowS > 0.01){
+          const f = flowAccel(p.x, p.y, timeSeconds);
+          axFlow = f.ax * flowS;
+          ayFlow = f.ay * flowS;
+        }
+
+        // small stochastic term (prevents coherent streamlines from looking too “laminar”)
+        const axB = (Math.random()*2-1) * aB;
+        const ayB = (Math.random()*2-1) * aB;
+
+        p.vx += (p.fx + axFlow + axB) * h;
+        p.vy += (p.fy + ayFlow + ayB) * h;
+
+        // drag
+        const damp = Math.exp(-eta * h);
+        p.vx *= damp;
+        p.vy *= damp;
+
+        // cap speed
+        const sp = Math.hypot(p.vx, p.vy);
+        if (sp > vmax){
+          p.vx = (p.vx/sp) * vmax;
+          p.vy = (p.vy/sp) * vmax;
+        }
+
+        // move
+        p.x += p.vx * h;
+        p.y += p.vy * h;
+
+        // rotation (visual)
+        p.rot += p.vrot * h;
+        p.vrot *= Math.exp(-(1.2 + 1.2*(1-m)) * h);
+
+        collideWithWalls(p, bounds, m);
+      }
+
+      // positional solver + impulse to prevent overlap (hard-sphere feel)
+      for (let it=0; it<2; it++){
+        for (let i=0; i<mols.length; i++){
+          const a = mols[i];
+          for (let j=i+1; j<mols.length; j++){
+            const b = mols[j];
+
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let d2 = dx*dx + dy*dy;
+            const minD = a.R + b.R;
+
+            if (d2 === 0){ dx=(Math.random()-0.5)*0.001; dy=(Math.random()-0.5)*0.001; d2=dx*dx+dy*dy; }
+            if (d2 < minD*minD){
+              const d = Math.sqrt(d2);
+              const nx = dx/d, ny = dy/d;
+              const overlap = (minD - d);
+              const push = overlap * 0.5;
+
+              a.x -= nx * push; a.y -= ny * push;
+              b.x += nx * push; b.y += ny * push;
+
+              const vn = (b.vx - a.vx)*nx + (b.vy - a.vy)*ny;
+              if (vn < 0){
+                const e = 0.10 + 0.26*m; // more “bouncy” in liquid
+                const jImp = -(1+e) * vn / 2;
+                const ix = jImp*nx, iy=jImp*ny;
+                a.vx -= ix; a.vy -= iy;
+                b.vx += ix; b.vy += iy;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // ---------- Ionic vibration ----------
+  function ionicAmp(){ return clamp(0.6 + (temperature/250)*6.6, 0.6, 7.2); }
+
+  // ---------- Drawing ----------
+  function roundedRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+  function tubePath(x, y, w, h, openTop){
+    // Test-tube shape: open at the top, semicircle at the bottom
+    const r = w / 2;
+    const cy = y + h - r;
+
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, cy);
+    // Draw the *bottom* semicircle (bulging downward), not the top half.
+    // From left (π) to right (0) going anticlockwise gives the bottom half.
+    ctx.arc(x + w/2, cy, r, Math.PI, 0, true);
+    ctx.lineTo(x + w, y);
+    if (!openTop) ctx.closePath();
+  }
+
+  function drawTube(rect, title, subtitle){
+    ctx.save();
+
+    // Outer glass (open top, rounded bottom)
+    tubePath(rect.x, rect.y, rect.w, rect.h, true);
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,0.9)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Inner glass wall
+    tubePath(rect.x+10, rect.y+10, rect.w-20, rect.h-20, true);
+    ctx.strokeStyle = 'rgba(226,232,240,0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Labels
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 16px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.fillText(title, rect.x+14, rect.y-10);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '12.5px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.fillText(subtitle, rect.x+14, rect.y+10);
+
+    ctx.restore();
+  }
+  function clipToTube(rect){
+    // Clip to the inner opening of the tube (we close at the top for clipping, but we don't draw it)
+    ctx.save();
+    const x = rect.x + 12;
+    const y = rect.y + 22;
+    const w = rect.w - 24;
+    const h = rect.h - 34;
+    tubePath(x, y, w, h, false);
+    ctx.clip();
+  }
+  function drawIon(x,y,q){
+    const r = 11;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle = q>0 ? 'rgba(239,68,68,0.92)' : 'rgba(59,130,246,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(15,23,42,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.font = '700 12px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(q>0 ? '+' : '−', x, y+0.5);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  let lastDt = 0.016;
+
+  function drawCovalentMolecule(p){
+    const amp = covVibAmp();
+    const w = covVibOmega();
+    p.vph1 += w * lastDt;
+    p.vph2 += (w*1.17) * lastDt;
+
+    const ox = Math.cos(p.vph1) * amp;
+    const oy = Math.sin(p.vph2) * amp;
+
+    // Visual molecule (smaller atoms)
+    const C = 7, H = 3.3, bond = 13, Hdist = 12;
+
+    ctx.save();
+    ctx.translate(p.x + ox, p.y + oy);
+    ctx.rotate(p.rot);
+
+    const c1 = {x:-bond/2,y:0};
+    const c2 = {x:+bond/2,y:0};
+
+    ctx.strokeStyle = 'rgba(15,23,42,0.28)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(c1.x,c1.y); ctx.lineTo(c2.x,c2.y);
+    ctx.stroke();
+
+    function atom(x,y,r,fill,strokeAlpha){
+      ctx.beginPath();
+      ctx.arc(x,y,r,0,Math.PI*2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(15,23,42,${strokeAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    atom(c1.x,c1.y,C,'rgba(51,65,85,0.95)',0.14);
+    atom(c2.x,c2.y,C,'rgba(51,65,85,0.95)',0.14);
+
+    const angles1 = [-Math.PI*0.7, Math.PI*0.7, Math.PI];
+    const angles2 = [-Math.PI*0.3, Math.PI*0.3, 0];
+
+    ctx.strokeStyle = 'rgba(15,23,42,0.18)';
+    ctx.lineWidth = 1.2;
+
+    for (const a of angles1){
+      const hx = c1.x + Math.cos(a)*Hdist;
+      const hy = c1.y + Math.sin(a)*Hdist;
+      ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(hx,hy); ctx.stroke();
+      atom(hx,hy,H,'rgba(248,250,252,0.96)',0.10);
+    }
+    for (const a of angles2){
+      const hx = c2.x + Math.cos(a)*Hdist;
+      const hy = c2.y + Math.sin(a)*Hdist;
+      ctx.beginPath(); ctx.moveTo(c2.x,c2.y); ctx.lineTo(hx,hy); ctx.stroke();
+      atom(hx,hy,H,'rgba(248,250,252,0.96)',0.10);
+    }
+
+    ctx.restore();
+  }
+
+  function drawStateLabel(rect, isLiquid){
+    const text = isLiquid ? 'LIQUID' : 'SOLID';
+    ctx.save();
+    ctx.font = '800 13px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    const pad = 10;
+    const w = ctx.measureText(text).width + pad*2;
+    const h = 26;
+    const bx = rect.x + rect.w - w - 14;
+    const by = rect.y + 18;
+
+    roundedRect(bx, by, w, h, 10);
+    ctx.fillStyle = isLiquid ? 'rgba(191,219,254,0.25)' : 'rgba(241,245,249,0.9)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,0.85)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(15,23,42,0.9)';
+    ctx.fillText(text, bx + pad, by + 18);
+    ctx.restore();
+  }
+
+  function drawThermometer(tempC){
+    const x=scene.thermoX, y=scene.thermoY, w=scene.thermoW, h=scene.thermoH;
+    const bulbR=18;
+
+    const minT=-50, maxT=250;
+    const frac = clamp((tempC-minT)/(maxT-minT), 0, 1);
+
+    ctx.save();
+    ctx.fillStyle='rgba(255,255,255,0.92)';
+    ctx.strokeStyle='rgba(148,163,184,0.9)';
+    ctx.lineWidth=2;
+
+    roundedRect(x+w/2-10, y, 20, h, 10);
+    ctx.fill(); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x+w/2, y+h+24, bulbR, 0, Math.PI*2);
+    ctx.fill(); ctx.stroke();
+
+    const topY = y + h - frac*h;
+    ctx.save();
+    roundedRect(x+w/2-6, topY, 12, (y+h)-topY, 6);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0,y,0,y+h+40);
+    g.addColorStop(0,'#ef4444');
+    g.addColorStop(1,'#f97316');
+    ctx.fillStyle=g;
+    ctx.fillRect(x, y, w, h+60);
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(x+w/2, y+h+24, bulbR-5, 0, Math.PI*2);
+    ctx.fillStyle='#ef4444';
+    ctx.fill();
+
+    ctx.fillStyle='#475569';
+    ctx.font='12px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    const ticks = [0,50,100,150,200,250];
+    for (const t of ticks){
+      const f = (t-minT)/(maxT-minT);
+      const ty = y + h - f*h;
+      ctx.strokeStyle='rgba(100,116,139,0.65)';
+      ctx.lineWidth=1;
+      ctx.beginPath();
+      ctx.moveTo(x+w/2+12, ty);
+      ctx.lineTo(x+w/2+22, ty);
+      ctx.stroke();
+      ctx.fillText(`${t}`, x+w/2+26, ty+4);
+    }
+
+    ctx.fillStyle='#0f172a';
+    ctx.font='800 13px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.fillText(`${Math.round(tempC)} °C`, x-2, y-10);
+
+    ctx.restore();
+  }
+
+  // ---------- Main loop ----------
+  let last = performance.now();
+
+  function step(now){
+    const dt = Math.min(0.04, (now-last)/1000);
+    last = now;
+    lastDt = dt;
+
+    if (heating){
+      temperature += 22*dt;
+      temperature = clamp(temperature, Number(tempSlider.min), Number(tempSlider.max));
+      tempSlider.value = String(Math.round(temperature));
+      setReadout();
+    }
+
+    const { ionic, covalent } = tubeRects();
+    const covLiquid = temperature >= TEACH_MP_COV;
+    const ionLiquid = temperature >= MP_ION;
+
+    // Ionic vibration (stochastic, temperature-dependent; constrained to prevent overlap)
+    const ionR = 11;
+    const minDist = ionR*2 + 1.5;
+
+    // OU parameters: stronger spring keeps ions near lattice sites; noise increases with temperature.
+    const kSpring = 180; // 1/s^2 (stiffer lattice spring)
+    const gamma = 20;    // 1/s (damping)
+
+    // Scale noise with temperature (more vibration at higher temperature)
+    const tempN = clamp(temperature/250, 0, 1);
+    const sigma = 80 + 600*tempN + 1200*tempN*tempN; // px/s^2 (strong, non-repeating vibration; ramps hard at high T)
+
+    // First, evolve offsets about each anchor
+    for (const ion of ionicIons){
+      // stochastic acceleration
+      const ax = -kSpring*ion.ox - gamma*ion.vox + sigma*randn();
+      const ay = -kSpring*ion.oy - gamma*ion.voy + sigma*randn();
+
+      ion.vox += ax * dt;
+      ion.voy += ay * dt;
+
+      // cap offset velocity for stability
+      const vcap = 220;
+      ion.vox = clamp(ion.vox, -vcap, vcap);
+      ion.voy = clamp(ion.voy, -vcap, vcap);
+
+      ion.ox += ion.vox * dt;
+      ion.oy += ion.voy * dt;
+
+      // cap maximum displacement so lattice still reads as a solid
+      const maxDisp = 2.0 + 10.0*tempN + 10.0*tempN*tempN; // px (bigger vibration but still lattice-bound)
+      ion.ox = clamp(ion.ox, -maxDisp, maxDisp);
+      ion.oy = clamp(ion.oy, -maxDisp, maxDisp);
+
+      ion.x = ion.ax + ion.ox;
+      ion.y = ion.ay + ion.oy;
+    }
+
+    // Then, resolve any overlaps (hard-sphere constraint)
+    // Do a couple of iterations; this guarantees no visual overlap even at high temperature.
+    for (let it=0; it<6; it++){
+      for (let i=0; i<ionicIons.length; i++){
+        const a = ionicIons[i];
+        for (let j=i+1; j<ionicIons.length; j++){
+          const b = ionicIons[j];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let d2 = dx*dx + dy*dy;
+          if (d2 === 0){ dx = (Math.random()-0.5)*0.001; dy = (Math.random()-0.5)*0.001; d2 = dx*dx + dy*dy; }
+          const d = Math.sqrt(d2);
+
+          if (d < minDist){
+            const nx = dx / d;
+            const ny = dy / d;
+            const overlap = (minDist - d);
+            const push = overlap * 0.5;
+
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+
+            // update offsets so spring keeps working from corrected positions
+            a.ox = a.x - a.ax; a.oy = a.y - a.ay;
+            b.ox = b.x - b.ax; b.oy = b.y - b.ay;
+
+            // damp relative offset velocities slightly (stops jitter after constraint)
+            a.vox *= 0.85; a.voy *= 0.85;
+            b.vox *= 0.85; b.voy *= 0.85;
+          }
+        }
+      }
+    }
+
+    // Covalent motion: dense + non-repeating flow once melted
+    const bounds = tubeInterior(covalent);
+    stepCovalent(dt, bounds, now/1000);
+
+    // Draw
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const bg = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+    bg.addColorStop(0,'#ffffff');
+    bg.addColorStop(1,'#f1f5f9');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    drawThermometer(temperature);
+    drawTube(ionic, 'Ionic compound', 'Ions in a lattice');
+    drawTube(covalent, 'Covalent molecular compound', 'Discrete molecules');
+
+    clipToTube(ionic);
+    for (const ion of ionicIons) drawIon(ion.x, ion.y, ion.q);
+    ctx.restore();
+
+    clipToTube(covalent);
+    for (const p of mols) drawCovalentMolecule(p);
+    ctx.restore();
+
+    drawStateLabel(ionic, ionLiquid);
+    drawStateLabel(covalent, covLiquid);
+
+    requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

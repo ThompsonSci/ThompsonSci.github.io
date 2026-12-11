@@ -1,0 +1,1719 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ionic Dot-and-Cross Builder — Classroom Projection</title>
+  <style>
+    :root{
+      --bg:#eef2f7;
+      --panel:#ffffff;
+      --ink:#0b1220;
+      --muted:#5b6472;
+      --line:#d7dde6;
+
+      --metal:#1f6feb;
+      --nonmetal:#d12c7a;
+
+      --ok:#168a3a;
+      --warn:#b35a00;
+
+      --shadow:0 10px 30px rgba(0,0,0,.08);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--ink);
+    }
+    .wrap{ max-width:1600px; margin:16px auto; padding:0 12px 24px; }
+    header{ margin-bottom:12px; }
+    h1{ margin:0; font-size:18px; font-weight:950; letter-spacing:.2px; }
+    .sub{ margin-top:4px; color:var(--muted); font-size:13px; line-height:1.35; max-width:1200px; }
+
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius:14px;
+      box-shadow:var(--shadow);
+      padding:12px;
+    }
+
+    /* Layout: narrower pickers, wider centre */
+    .layout{
+      display:grid;
+      grid-template-columns: 220px 1fr 220px;
+      gap:12px;
+      align-items:start;
+    }
+
+    .controlBlock{
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:#fff;
+      padding:10px;
+    }
+    .controlBlock h2{
+      margin:0 0 8px;
+      font-size:12px;
+      letter-spacing:.2px;
+      color:var(--muted);
+      font-weight:950;
+      text-transform:uppercase;
+    }
+
+    /* Picker tiles: 2 wide, narrower, smaller symbols */
+    .tileGrid{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap:8px;
+    }
+    .tile{
+      position:relative;
+      border:1px solid var(--line);
+      border-radius:12px;
+      background:#fff;
+      padding:6px 6px 8px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .04s ease, border-color .12s ease, box-shadow .12s ease;
+      min-height:78px;
+    }
+    .tile:hover{
+      border-color:#c1c9d6;
+      box-shadow:0 10px 24px rgba(0,0,0,.08);
+      transform: translateY(-1px);
+    }
+    .tile.selected{
+      border-color: rgba(31,111,235,.65);
+      box-shadow: 0 0 0 3px rgba(31,111,235,.16);
+    }
+    .tile.nonmetal.selected{
+      border-color: rgba(209,44,122,.65);
+      box-shadow: 0 0 0 3px rgba(209,44,122,.14);
+    }
+    .tile .mass{
+      position:absolute;
+      top:5px; left:6px;
+      font-size:10px;
+      color:var(--muted);
+      font-weight:850;
+    }
+    .tile .Z{
+      position:absolute;
+      bottom:5px; left:6px;
+      font-size:10px;
+      color:var(--muted);
+      font-weight:850;
+    }
+    .tile .sym{
+      text-align:center;
+      font-size:15px;
+      font-weight:950;
+      line-height:1.1;
+      margin-top:14px;
+      letter-spacing:.2px;
+    }
+    .tile .name{
+      text-align:center;
+      font-size:10px;
+      color:var(--muted);
+      margin-top:3px;
+      line-height:1.1;
+      font-weight:800;
+    }
+    .tile.metal .sym{ color:var(--metal); }
+    .tile.nonmetal .sym{ color:var(--nonmetal); }
+
+    /* Centre column */
+    .centre{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background:#fff;
+    }
+    .formula{
+      font-weight:950;
+      font-size:18px;
+      letter-spacing:.2px;
+    }
+    .status{
+      font-size:13px;
+      color:var(--muted);
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .pill{
+      display:inline-block;
+      padding:3px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      font-size:12px;
+      color:var(--muted);
+      background:#fff;
+      font-weight:850;
+    }
+    .pill.ok{ border-color: rgba(22,138,58,.35); color: var(--ok); background: rgba(22,138,58,.06); }
+    .pill.warn{ border-color: rgba(179,90,0,.35); color: var(--warn); background: rgba(179,90,0,.06); }
+
+    .buttonRow{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap:10px;
+    }
+    button{
+      width:100%;
+      padding:10px 10px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background:#f6f8fb;
+      color:var(--ink);
+      font-size:14px;
+      cursor:pointer;
+      font-weight:850;
+    }
+    button:hover{ background:#eef3fb; }
+    button:active{ transform: translateY(1px); }
+
+    .stage{
+      position:relative;
+      height:920px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background:
+        radial-gradient(circle at 20% 18%, rgba(31,111,235,.06), transparent 55%),
+        radial-gradient(circle at 80% 70%, rgba(209,44,122,.06), transparent 55%),
+        #fbfcff;
+      overflow:visible;
+      padding-right:28px;
+    }
+
+    .below{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .hint{ font-size:12px; color:var(--muted); line-height:1.35; }
+    .kv{
+      display:grid;
+      grid-template-columns: 1fr auto;
+      gap:6px 10px;
+      font-size:13px;
+      color:var(--muted);
+      align-items:center;
+    }
+    .kv b{ color:var(--ink); font-weight:950; }
+
+    /* Atom */
+    .atom{
+      position:absolute;
+      width:230px; height:230px;
+      transform: translate(-50%, -50%);
+      pointer-events:none;
+    }
+
+    /* Nucleus */
+    .core{
+      position:absolute;
+      left:50%;
+      top:50%;
+      width:88px;
+      height:88px;
+      transform: translate(-50%,-50%);
+      z-index:2;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      pointer-events:none;
+    }
+    .nucleus{
+      width:100%;
+      height:100%;
+      border-radius:50%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background: rgba(255,255,255,.92);
+      border:2px solid rgba(17,17,17,.16);
+      box-shadow: 0 10px 22px rgba(0,0,0,.08);
+      font-weight:950;
+      font-size:26px;
+      letter-spacing:.2px;
+      color: var(--ink);
+      line-height:1;
+    }
+    .nucleus.metal{
+      box-shadow: 0 0 0 3px rgba(31,111,235,.14) inset, 0 10px 22px rgba(0,0,0,.08);
+    }
+    .nucleus.nonmetal{
+      box-shadow: 0 0 0 3px rgba(209,44,122,.12) inset, 0 10px 22px rgba(0,0,0,.08);
+    }
+
+    .rings{ position:absolute; inset:0; pointer-events:none; z-index:1; }
+    .ring{
+      position:absolute;
+      left:50%; top:50%;
+      transform: translate(-50%,-50%);
+      border-radius:50%;
+      border:4px dashed rgba(17,17,17,.34);
+      opacity:1;
+    }
+    .ring.shell1{ width:125px; height:125px; }
+    .ring.shell2{ width:168px; height:168px; }
+    .ring.shell3{ width:207px; height:207px; }
+    .ring.shell4{ width:239px; height:239px; }
+
+    .ring.outerFlash{
+      animation: outerPulse .35s ease-in-out 0s 7 alternate;
+      border-color: rgba(255,184,0,.90);
+    }
+    @keyframes outerPulse{
+      from { opacity:.60; filter: drop-shadow(0 0 0 rgba(255,184,0,.0)); }
+      to   { opacity:1;  filter: drop-shadow(0 0 16px rgba(255,184,0,.70)); }
+    }
+
+    /* Brackets */
+    .bracket{
+      position:absolute;
+      left:50%; top:50%;
+      width:244px; height:244px;
+      transform: translate(-50%,-50%);
+      pointer-events:none;
+      opacity:0;
+      transition: opacity .18s ease;
+      z-index:3;
+    }
+    .bracket.on{ opacity:1; }
+    .bracket svg{ width:100%; height:100%; }
+
+    /* Outside counter */
+    .bracketSub{
+      position:absolute;
+      left:50%; top:50%;
+      width:244px; height:244px;
+      transform: translate(-50%,-50%);
+      pointer-events:none;
+      opacity:0;
+      transition: opacity .18s ease;
+      z-index:4;
+    }
+    .bracketSub.on{ opacity:1; }
+    .bracketSub .n{
+      position:absolute;
+      right:-15px;
+      top:146px;
+      font-size:41px;
+      font-weight:400;
+      color:#0b1220;
+      line-height:1;
+      text-shadow: 0 6px 18px rgba(0,0,0,.10);
+    }
+
+    /* Big coefficient (exam option) */
+    .bigCoeff{
+      position:absolute;
+      left:-50px;
+      top:60px;
+      font-size:100px;
+      font-weight:300;
+      color:#0b1220;
+      line-height:1;
+      text-shadow: 0 6px 18px rgba(0,0,0,.10);
+      opacity:0;
+      transition: opacity .18s ease;
+      pointer-events:none;
+      z-index:4;
+    }
+    .bigCoeff.on{ opacity:1; }
+
+    /* Charge */
+    .charge{
+      position:absolute;
+      right:-26px; top:4px;
+      font-weight:950;
+      font-size:26px;
+      color:#0b1220;
+      opacity:0;
+      transition: opacity .18s ease;
+      background: rgba(255,255,255,.92);
+      border:1px solid rgba(17,17,17,.14);
+      border-radius:12px;
+      padding:6px 10px;
+      box-shadow: 0 10px 24px rgba(0,0,0,.10);
+      pointer-events:none;
+      z-index:5;
+      letter-spacing:.2px;
+    }
+    .charge.on{ opacity:1; }
+
+    /* Swap cue */
+    .atom.swapping .electron{ animation: fadeOut .45s ease forwards; }
+    @keyframes fadeOut{ to { opacity:0; transform: translate(-50%, -50%) scale(.92); } }
+    .atom.popIn{ animation: popIn .25s ease-out; }
+    @keyframes popIn{
+      from { filter: drop-shadow(0 0 0 rgba(0,0,0,0)); transform: translate(-50%,-50%) scale(.985); }
+      to   { filter: drop-shadow(0 14px 26px rgba(0,0,0,.10)); transform: translate(-50%,-50%) scale(1); }
+    }
+
+    /* Fly-in emphasis for next ions */
+    @keyframes flyInFromLeft{
+      from{ transform: translate(-50%,-50%) translateX(-220px); opacity:0; }
+      to  { transform: translate(-50%,-50%) translateX(0);      opacity:1; }
+    }
+    @keyframes flyInFromRight{
+      from{ transform: translate(-50%,-50%) translateX(220px); opacity:0; }
+      to  { transform: translate(-50%,-50%) translateX(0);     opacity:1; }
+    }
+    .atom.flyInLeft{ animation: flyInFromLeft .45s ease-out; }
+    .atom.flyInRight{ animation: flyInFromRight .45s ease-out; }
+
+    /* Electrons */
+    .electron{
+      position:absolute;
+      width:30px;
+      height:30px;
+      border-radius:50%;
+      display:grid;
+      place-items:center;
+      user-select:none;
+      touch-action:none;
+      cursor:grab;
+      border:1px solid rgba(17,17,17,.20);
+      box-shadow: 0 10px 22px rgba(0,0,0,.16);
+      background:#fff;
+      z-index:10;
+      transform: translate(-50%, -50%);
+    }
+    .electron.dragging{
+      cursor:grabbing;
+      z-index:50;
+      box-shadow: 0 16px 36px rgba(0,0,0,.22);
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+    .electron.locked{ cursor:default; opacity:.98; }
+
+    .eglyph{
+      display:block;
+      font-weight:1000;
+      font-size:34px;
+      line-height:1;
+      transform: translateY(-1.5px);
+    }
+    .electron.dot .eglyph{ color:var(--metal); }
+    .electron.cross .eglyph{ color:var(--nonmetal); }
+
+    .electron.inner{
+      width:22px;
+      height:22px;
+      box-shadow: 0 8px 18px rgba(0,0,0,.12);
+      cursor:default;
+      background: rgba(255,255,255,.96);
+    }
+    .electron.inner .eglyph{
+      font-size:18px;
+      transform: translateY(-1.2px);
+      color:#3b4452 !important;
+    }
+
+    /* Inner hide mode */
+    .stage.hideInner .electron.inner{ display:none; }
+        @media (max-width: 1200px){
+      .layout{ grid-template-columns: 1fr; }
+      .below{ grid-template-columns: 1fr; }
+      .tileGrid{ grid-template-columns: repeat(4, minmax(0,1fr)); }
+      .buttonRow{ grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 650px){
+      .tileGrid{ grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Ionic dot-and-cross builder</h1>
+      <div class="sub">
+        Outer shell fills: <b>top, right, bottom, left</b>, then pairs in the same order. Charges show <b>1+</b>/<b>1−</b> and update during transfer (e.g., MgO shows 1± after the first electron).
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="layout">
+        <!-- LEFT: metals -->
+        <div class="controlBlock">
+          <h2>Metal (cation)</h2>
+          <div class="tileGrid" id="metalGrid"></div>
+        </div>
+
+        <!-- CENTRE -->
+        <div class="centre">
+          <div class="topbar">
+            <div class="formula" id="formulaOut">—</div>
+            <div class="status">
+              <span class="pill" id="pillState">Ready</span>
+              <span class="pill" id="pillTransfers">Transfers: 0</span>
+            </div>
+          </div>
+
+          <div class="buttonRow">
+            <button id="resetBtn">Reset</button>
+            <button id="toggleStackBtn">Show exam format</button>
+            <button id="toggleInnerBtn">Hide inner electrons</button>
+          <button id="toggleCoeffBtn">Coeff before bracket</button>
+          </div>
+
+          <div class="stage" id="stage"></div>
+
+          <div class="below">
+            <div class="controlBlock">
+              <h2>Rules</h2>
+              <div class="hint">
+                - Only metal <b>electrons</b> are draggable.<br>
+                - Electrons transfer only to the non-metal <b>outer shell</b>.<br>
+                - Bonding is complete when there are no electrons remaining in the outer shell of the metal.
+              </div>
+            </div>
+
+            <div class="controlBlock">
+              <h2>Progress</h2>
+              <div class="kv" id="progressKV"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: nonmetals -->
+        <div class="controlBlock">
+          <h2>Non-metal (anion)</h2>
+          <div class="tileGrid" id="nonmetalGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+<script>
+(() => {
+  const ELEMENTS = {
+    Li:{ name:"Lithium",   type:"metal",    Z:3,  mass:6.94,  commonCharge:+1 },
+    Na:{ name:"Sodium",    type:"metal",    Z:11, mass:22.99, commonCharge:+1 },
+    K: { name:"Potassium", type:"metal",    Z:19, mass:39.10, commonCharge:+1 },
+    Be:{ name:"Beryllium", type:"metal",    Z:4,  mass:9.01,  commonCharge:+2 },
+    Mg:{ name:"Magnesium", type:"metal",    Z:12, mass:24.31, commonCharge:+2 },
+    Ca:{ name:"Calcium",   type:"metal",    Z:20, mass:40.08, commonCharge:+2 },
+    Al:{ name:"Aluminium", type:"metal",    Z:13, mass:26.98, commonCharge:+3 },
+
+    F: { name:"Fluorine",  type:"nonmetal", Z:9,  mass:19.00, commonCharge:-1 },
+    Cl:{ name:"Chlorine",  type:"nonmetal", Z:17, mass:35.45, commonCharge:-1 },
+    O: { name:"Oxygen",    type:"nonmetal", Z:8,  mass:16.00, commonCharge:-2 },
+    S: { name:"Sulfur",    type:"nonmetal", Z:16, mass:32.06, commonCharge:-2 },
+    N: { name:"Nitrogen",  type:"nonmetal", Z:7,  mass:14.01, commonCharge:-3 },
+    P: { name:"Phosphorus",type:"nonmetal", Z:15, mass:30.97, commonCharge:-3 },
+  };
+  const METALS    = ["Li","Na","K","Be","Mg","Ca","Al"];
+  const NONMETALS = ["F","Cl","O","S","N","P"];
+
+  const stage = document.getElementById("stage");
+  const metalGrid = document.getElementById("metalGrid");
+  const nonmetalGrid = document.getElementById("nonmetalGrid");
+  const resetBtn = document.getElementById("resetBtn");
+  const toggleInnerBtn = document.getElementById("toggleInnerBtn");
+  const toggleStackBtn = document.getElementById("toggleStackBtn");
+  const toggleCoeffBtn = document.getElementById("toggleCoeffBtn");
+
+  const formulaOut = document.getElementById("formulaOut");
+  const pillState = document.getElementById("pillState");
+  const pillTransfers = document.getElementById("pillTransfers");
+  const progressKV = document.getElementById("progressKV");
+
+  const gcd = (a,b) => b ? gcd(b, a % b) : Math.abs(a);
+  const chemSubDigits = (n) => {
+    if (n <= 1) return "";
+    const map = {0:"₀",1:"₁",2:"₂",3:"₃",4:"₄",5:"₅",6:"₆",7:"₇",8:"₈",9:"₉"};
+    return String(n).split("").map(d => map[d] ?? d).join("");
+  };
+
+  function pointerToStageXY(e){
+    const r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function shellConfigForZ(Z){
+    let rem = Z;
+    const shells = [];
+    const caps = [2,8,8,2];
+    for (let i=0;i<caps.length;i++){
+      const take = Math.min(caps[i], rem);
+      shells.push(take);
+      rem -= take;
+      if (rem <= 0) break;
+    }
+    while (shells.length < 4) shells.push(0);
+    return shells;
+  }
+
+  function outerShellIndexFromConfig(shells){
+    for (let i=shells.length-1; i>=0; i--){
+      if (shells[i] > 0) return i+1;
+    }
+    return 1;
+  }
+
+  // Hund-style order: top, right, bottom, left, then pair top, right, bottom, left
+  function pairedOctetSlots(cx, cy, r){
+    const d = 10;
+    const top    = [{ x: cx - d, y: cy - r }, { x: cx + d, y: cy - r }];
+    const right  = [{ x: cx + r, y: cy - d }, { x: cx + r, y: cy + d }];
+    const bottom = [{ x: cx - d, y: cy + r }, { x: cx + d, y: cy + r }];
+    const left   = [{ x: cx - r, y: cy - d }, { x: cx - r, y: cy + d }];
+    return [ top[0], right[0], bottom[0], left[0], top[1], right[1], bottom[1], left[1] ];
+  }
+  function duetSlots(cx, cy, r){
+    return [
+      { x: cx, y: cy - r }, // top
+      { x: cx, y: cy + r }  // bottom
+    ];
+  }
+
+  function buildShellSlots(atom){
+    const R = { 1:62, 2:84, 3:104, 4:120 };
+    const slots = { 1:[], 2:[], 3:[], 4:[] };
+    slots[1] = duetSlots(atom.cx, atom.cy, R[1]).map(p => ({...p, occupiedBy:null}));
+    for (const shellN of [2,3,4]){
+      slots[shellN] = pairedOctetSlots(atom.cx, atom.cy, R[shellN]).map(p => ({...p, occupiedBy:null}));
+    }
+    return slots;
+  }
+
+  function nearestFreeSlot(atom, shellN, x, y){
+    const slots = atom.shellSlots[shellN];
+    let bestIdx = null, bestD = Infinity;
+    for (let i=0;i<slots.length;i++){
+      if (slots[i].occupiedBy) continue;
+      const d = Math.hypot(x - slots[i].x, y - slots[i].y);
+      if (d < bestD){ bestD = d; bestIdx = i; }
+    }
+    return bestIdx;
+  }
+  function pointInAtom(x, y, atom){
+    const dx = x - atom.cx, dy = y - atom.cy;
+    return Math.hypot(dx,dy) <= atom.dropRadius;
+  }
+  function findDropTargetAnion(x,y){
+    // Prefer the closest matching anion (in case of slight overlap)
+    let best = null;
+    let bestD = Infinity;
+    for (const atom of atoms){
+      if (atom.role !== "anion") continue;
+      if (!pointInAtom(x,y,atom)) continue;
+      const d = Math.hypot(x-atom.cx,y-atom.cy);
+      if (d < bestD){ bestD = d; best = atom; }
+    }
+    return best;
+  }
+
+  function balancedCounts(cationSym, anionSym){
+    const c = ELEMENTS[cationSym].commonCharge;
+    const a = -ELEMENTS[anionSym].commonCharge;
+    const g = gcd(c, a);
+    return { nC: a / g, nA: c / g };
+  }
+  function formulaString(cationSym, anionSym){
+    const {nC, nA} = balancedCounts(cationSym, anionSym);
+    return `${cationSym}${chemSubDigits(nC)}${anionSym}${chemSubDigits(nA)}`;
+  }
+
+  // State
+  let selectedMetal = "Mg";
+  let selectedNonmetal = "Cl";
+
+  let atoms = [];
+  let electrons = [];
+  let atomsById = new Map();
+  let electronsById = new Map();
+  let nextAtomId = 1;
+  let nextElectronId = 1;
+
+  let transfers = 0;
+  let hideInner = false;
+  let stackedMode = false;
+
+  let showCoeffBefore = false;
+
+  let targetC = 1, targetA = 1;
+
+  // In learning mode (non-exam format), reveal atoms progressively based on electron
+  // demand (anions needing electrons) versus supply (visible cations with electrons available).
+  let visibleCationCount = 1;
+  let visibleAnionCount  = 1;
+
+  let drag = null;
+  
+  // --- Progressive reveal (learning mode) ---
+function orderedByRow(role){
+  return atoms.filter(a => a.role === role).sort((a,b) => (a.row ?? 0) - (b.row ?? 0));
+}
+
+function setAtomAndElectronVisibility(isAtomVisible){
+  // Atoms
+  for (const atom of atoms){
+    const visible = isAtomVisible(atom);
+    atom.el.style.display = visible ? "block" : "none";
+  }
+
+  // Rings: in hide-inner mode, only show the OUTER ring for each visible atom
+  for (const atom of atoms){
+    const atomVisible = atom.el.style.display !== "none";
+    for (const shellN of [1,2,3,4]){
+      const ringEl = atom.ringEls?.[shellN];
+      if (!ringEl) continue;
+      const shouldExist = atom.maxShell >= shellN;
+      const showThisRing = shouldExist && atomVisible && (!hideInner || shellN === atom.outerShell);
+      ringEl.style.display = showThisRing ? "block" : "none";
+    }
+  }
+
+  // Electrons follow their current atom's visibility, and hide inner-shell electrons when requested
+  for (const e of electrons){
+    const atom = atomsById.get(e.currentAtomId);
+    if (!atom || !e.el){
+      continue;
+    }
+    const atomVisible = atom.el.style.display !== "none";
+    const isInnerShellElectron = e.shellN < atom.outerShell;
+    const shouldHide = hideInner && isInnerShellElectron;
+    e.el.style.display = (atomVisible && !shouldHide) ? "grid" : "none";
+  }
+}
+
+
+function recomputeLearningVisibility(){
+  if (stackedMode) return;
+
+  const cations = orderedByRow("cation");
+  const anions  = orderedByRow("anion");
+
+  // Always show at least one of each if they exist.
+  let visC = Math.min(1, cations.length);
+  let visA = Math.min(1, anions.length);
+
+  // Guard: if scene has no atoms yet.
+  if (cations.length === 0 && anions.length === 0){
+    return;
+  }
+
+  function anionFull(a){
+    return countOuterElectrons(a) >= 8;
+  }
+  function cationEmpty(a){
+    return countOuterElectrons(a) <= 0;
+  }
+
+  // Progressive reveal (general rule for all formulas):
+  // - When the *current* visible anion reaches an octet → reveal the next anion (if any).
+  // - When the *current* visible cation has no outer electrons left → reveal the next cation (if any).
+  // Apply repeatedly until neither condition is true.
+  let progressed = true;
+  while (progressed){
+    progressed = false;
+
+    const lastAnion  = anions[visA - 1];
+    const lastCation = cations[visC - 1];
+
+    if (lastAnion && anionFull(lastAnion) && visA < anions.length){
+      visA++;
+      progressed = true;
+      continue;
+    }
+
+    if (lastCation && cationEmpty(lastCation) && visC < cations.length){
+      visC++;
+      progressed = true;
+      continue;
+    }
+  }
+
+  visibleCationCount = visC;
+  visibleAnionCount  = visA;
+
+  const visibleCationIds = new Set(cations.slice(0, visC).map(a => a.id));
+  const visibleAnionIds  = new Set(anions.slice(0, visA).map(a => a.id));
+
+  setAtomAndElectronVisibility((atom) => {
+    if (atom.role === "cation") return visibleCationIds.has(atom.id);
+    if (atom.role === "anion")  return visibleAnionIds.has(atom.id);
+    return true;
+  });
+}
+
+function revealAllRows(){
+  // In learning mode, "reveal all" means show all cations and anions.
+  if (stackedMode) return;
+  const cations = orderedByRow("cation");
+  const anions  = orderedByRow("anion");
+  visibleCationCount = cations.length;
+  visibleAnionCount  = anions.length;
+
+  const visibleCationIds = new Set(cations.map(a => a.id));
+  const visibleAnionIds  = new Set(anions.map(a => a.id));
+
+  setAtomAndElectronVisibility((atom) => {
+    if (atom.role === "cation") return visibleCationIds.has(atom.id);
+    if (atom.role === "anion")  return visibleAnionIds.has(atom.id);
+    return true;
+  });
+}
+
+
+  // --- Fixed 6-slot layout (3 left, 3 right) ---
+  function slotAnchors(){
+    const r = stage.getBoundingClientRect();
+    const leftX = r.width * 0.28;
+    const rightX = r.width * 0.65;
+    const topY = r.height * 0.22;
+    const bottomY = r.height * 0.88;
+    const midY = (topY + bottomY) / 2;
+    const ys = [ topY, midY, bottomY ];
+    return {
+      cation: ys.map(y => ({x:leftX, y})),
+      anion: ys.map(y => ({x:rightX, y}))
+    };
+  }
+
+  function renderTiles(){
+    metalGrid.innerHTML = "";
+    nonmetalGrid.innerHTML = "";
+
+    function makeTile(sym, extraClass=""){
+      const d = ELEMENTS[sym];
+      const el = document.createElement("div");
+      el.className = `tile ${d.type} ${extraClass}`.trim();
+      el.innerHTML = `
+        <div class="mass">${Math.round(d.mass)}</div>
+        <div class="sym">${sym}</div>
+        <div class="name">${d.name}</div>
+        <div class="Z">${d.Z}</div>
+      `;
+      return el;
+    }
+
+    for (const sym of METALS){
+      const t = makeTile(sym);
+      if (sym === selectedMetal) t.classList.add("selected");
+      t.addEventListener("click", () => {
+        selectedMetal = sym;
+        renderTiles();
+        createScene(selectedMetal, selectedNonmetal);
+      });
+      metalGrid.appendChild(t);
+    }
+    for (const sym of NONMETALS){
+      const t = makeTile(sym, "nonmetal");
+      if (sym === selectedNonmetal) t.classList.add("selected");
+      t.addEventListener("click", () => {
+        selectedNonmetal = sym;
+        renderTiles();
+        createScene(selectedMetal, selectedNonmetal);
+      });
+      nonmetalGrid.appendChild(t);
+    }
+  }
+
+  function makeAtomEl(atom){
+    const wrap = document.createElement("div");
+    wrap.className = "atom";
+    wrap.style.left = atom.cx + "px";
+    wrap.style.top  = atom.cy + "px";
+
+    const rings = document.createElement("div");
+    rings.className = "rings";
+
+    const ring1 = document.createElement("div"); ring1.className = "ring shell1";
+    const ring2 = document.createElement("div"); ring2.className = "ring shell2";
+    const ring3 = document.createElement("div"); ring3.className = "ring shell3";
+    const ring4 = document.createElement("div"); ring4.className = "ring shell4";
+    rings.appendChild(ring1); rings.appendChild(ring2); rings.appendChild(ring3); rings.appendChild(ring4);
+
+    ring1.style.display = atom.maxShell >= 1 ? "block" : "none";
+    ring2.style.display = atom.maxShell >= 2 ? "block" : "none";
+    ring3.style.display = atom.maxShell >= 3 ? "block" : "none";
+    ring4.style.display = atom.maxShell >= 4 ? "block" : "none";
+
+    const core = document.createElement("div");
+    core.className = "core";
+    const nucleus = document.createElement("div");
+    nucleus.className = "nucleus " + (atom.role === "cation" ? "metal" : "nonmetal");
+    nucleus.textContent = atom.sym;
+    core.appendChild(nucleus);
+
+    const bracket = document.createElement("div");
+    bracket.className = "bracket";
+    bracket.innerHTML = `
+      <svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M64 18 H18 V262 H64" fill="none" stroke="rgba(17,17,17,.55)" stroke-width="6" stroke-linecap="round" />
+        <path d="M216 18 H262 V262 H216" fill="none" stroke="rgba(17,17,17,.55)" stroke-width="6" stroke-linecap="round" />
+      </svg>
+    `;
+
+    const bracketSub = document.createElement("div");
+    bracketSub.className = "bracketSub";
+    bracketSub.innerHTML = `<div class="n" data-n></div>`;
+
+
+    const coeff = document.createElement("div");
+    coeff.className = "bigCoeff";
+    coeff.textContent = "";
+    wrap.appendChild(coeff);
+    const charge = document.createElement("div");
+    charge.className = "charge";
+
+    wrap.appendChild(rings);
+    wrap.appendChild(core);
+    wrap.appendChild(bracket);
+    wrap.appendChild(bracketSub);
+    wrap.appendChild(charge);
+
+    atom.el = wrap;
+    atom.ringEls = {1:ring1,2:ring2,3:ring3,4:ring4};
+    atom.bracketEl = bracket;
+    atom.bracketSubEl = bracketSub;
+    atom.subEl = bracketSub.querySelector("[data-n]");
+    atom.chargeEl = charge;
+
+    atom.coeffEl = coeff;
+    stage.appendChild(wrap);
+  }
+
+  function setIonVisual(atom, on, chargeOverride = null){
+    if (on){
+      atom.bracketEl.classList.add("on");
+      atom.chargeEl.classList.add("on");
+      const q = (chargeOverride !== null) ? chargeOverride : atom.charge;
+      const sign = q > 0 ? "+" : "−";
+      const mag = Math.abs(q);
+      atom.chargeEl.textContent = `${mag}${sign}`;
+    } else {
+      atom.bracketEl.classList.remove("on");
+      atom.chargeEl.classList.remove("on");
+      atom.chargeEl.textContent = "";
+    }
+  }
+
+  function setOutsideSubscript(atom, n){
+    if (!n || n <= 1){
+      atom.bracketSubEl.classList.remove("on");
+      atom.subEl.textContent = "";
+      return;
+    }
+    atom.bracketSubEl.classList.add("on");
+    atom.subEl.textContent = String(n);
+  }
+
+
+  function updateExamCountsDisplay(){
+    if (!stackedMode) return;
+
+    const cation = atoms.find(a => a.role === "cation");
+    const anion  = atoms.find(a => a.role === "anion");
+    if (!cation || !anion) return;
+
+    if (showCoeffBefore){
+      // Big coefficient before brackets; no trailing subscripts
+      if (targetC > 1){
+        cation.coeffEl?.classList.add("on");
+        if (cation.coeffEl) cation.coeffEl.textContent = String(targetC);
+      } else {
+        cation.coeffEl?.classList.remove("on");
+        if (cation.coeffEl) cation.coeffEl.textContent = "";
+      }
+
+      if (targetA > 1){
+        anion.coeffEl?.classList.add("on");
+        if (anion.coeffEl) anion.coeffEl.textContent = String(targetA);
+      } else {
+        anion.coeffEl?.classList.remove("on");
+        if (anion.coeffEl) anion.coeffEl.textContent = "";
+      }
+
+      setOutsideSubscript(cation, 0);
+      setOutsideSubscript(anion, 0);
+    } else {
+      // Subscript after brackets; no leading coefficients
+      cation.coeffEl?.classList.remove("on");
+      if (cation.coeffEl) cation.coeffEl.textContent = "";
+      anion.coeffEl?.classList.remove("on");
+      if (anion.coeffEl) anion.coeffEl.textContent = "";
+
+      setOutsideSubscript(cation, targetC);
+      setOutsideSubscript(anion, targetA);
+    }
+  }
+
+  function occupy(atom, shellN, slotIdx, electronId){
+    atom.shellSlots[shellN][slotIdx].occupiedBy = electronId;
+  }
+  function clearOccupy(atom, shellN, slotIdx, electronId){
+    const slot = atom.shellSlots[shellN][slotIdx];
+    if (slot.occupiedBy === electronId) slot.occupiedBy = null;
+  }
+  function snapElectron(e, atom, shellN, slotIdx){
+    const s = atom.shellSlots[shellN][slotIdx];
+    e.currentAtomId = atom.id;
+    e.shellN = shellN;
+    e.slotIndex = slotIdx;
+    e.x = s.x;
+    e.y = s.y;
+    e.el.style.left = e.x + "px";
+    e.el.style.top  = e.y + "px";
+  }
+
+  function countOuterElectrons(atom){
+    let n = 0;
+    for (const s of atom.shellSlots[atom.outerShell]){
+      if (s.occupiedBy) n++;
+    }
+    return n;
+  }
+
+  function interimCharge(atom){
+    const initialValence = atom.initialValence;
+    const nowOuter = countOuterElectrons(atom);
+
+    if (atom.role === "cation"){
+      return initialValence - nowOuter; // 0..3
+    } else {
+      const gained = nowOuter - initialValence;
+      return -(Math.max(0, gained));   // 0,-1,-2,-3
+    }
+  }
+
+  function updateChargeAndBrackets(){
+    for (const atom of atoms){
+      const q = interimCharge(atom);
+      if (q === 0) setIonVisual(atom, false);
+      else setIonVisual(atom, true, q);
+
+      // No subscripts in learning mode
+      setOutsideSubscript(atom, 0);
+    }
+  }
+
+  function newElectron({sourceAtomId, currentAtomId, shellN, slotIndex, type, char, locked, isInner}){
+    const atom = atomsById.get(currentAtomId);
+    const slot = atom.shellSlots[shellN][slotIndex];
+    const e = {
+      id: nextElectronId++,
+      sourceAtomId,
+      currentAtomId,
+      shellN,
+      slotIndex,
+      type,
+      char,
+      locked: !!locked,
+      isInner: !!isInner,
+      x: slot.x,
+      y: slot.y,
+      el: null
+    };
+    electrons.push(e);
+    electronsById.set(e.id, e);
+    slot.occupiedBy = e.id;
+    makeElectronEl(e);
+    return e;
+  }
+
+  function makeElectronEl(e){
+    const el = document.createElement("div");
+    el.className = `electron ${e.type}` + (e.isInner ? " inner" : "");
+    el.innerHTML = `<span class="eglyph">${e.char}</span>`;
+    el.style.left = e.x + "px";
+    el.style.top  = e.y + "px";
+    if (e.locked) el.classList.add("locked");
+
+    el.addEventListener("pointerdown", (ev) => {
+      if (stackedMode) return;
+      if (e.locked) return;
+      if (e.type !== "dot") return;
+
+      const srcAtom = atomsById.get(e.sourceAtomId);
+      if (!srcAtom) return;
+      if (e.currentAtomId !== e.sourceAtomId) return;
+      if (e.shellN !== srcAtom.outerShell) return;
+
+      ev.preventDefault();
+      el.setPointerCapture(ev.pointerId);
+
+      drag = {
+        electronId: e.id,
+        pointerId: ev.pointerId,
+        origAtomId: e.currentAtomId,
+        origShellN: e.shellN,
+        origSlotIdx: e.slotIndex
+      };
+      el.classList.add("dragging");
+    });
+
+    el.addEventListener("pointermove", (ev) => {
+      if (!drag) return;
+      if (drag.pointerId !== ev.pointerId) return;
+      const eState = electronsById.get(drag.electronId);
+      if (!eState) return;
+      const p = pointerToStageXY(ev);
+      eState.x = p.x;
+      eState.y = p.y;
+      el.style.left = eState.x + "px";
+      el.style.top  = eState.y + "px";
+    });
+
+    el.addEventListener("pointerup", (ev) => {
+      if (!drag) return;
+      if (drag.pointerId !== ev.pointerId) return;
+      const eState = electronsById.get(drag.electronId);
+      if (!eState) return;
+      el.classList.remove("dragging");
+      tryDropElectron(eState, drag);
+      drag = null;
+    });
+
+    e.el = el;
+    stage.appendChild(el);
+  }
+
+  function tryDropElectron(e, dragInfo){
+    const srcAtom = atomsById.get(dragInfo.origAtomId);
+    if (!srcAtom) return;
+
+    const p = {x: e.x, y: e.y};
+    const targetAnion = findDropTargetAnion(p.x, p.y);
+    if (!targetAnion){
+      // snap back
+      occupy(srcAtom, dragInfo.origShellN, dragInfo.origSlotIdx, e.id);
+      snapElectron(e, srcAtom, dragInfo.origShellN, dragInfo.origSlotIdx);
+      return;
+    }
+
+    const slotIdx = nearestFreeSlot(targetAnion, targetAnion.outerShell, p.x, p.y);
+    if (slotIdx == null){
+      occupy(srcAtom, dragInfo.origShellN, dragInfo.origSlotIdx, e.id);
+      snapElectron(e, srcAtom, dragInfo.origShellN, dragInfo.origSlotIdx);
+      return;
+    }
+
+    clearOccupy(srcAtom, dragInfo.origShellN, dragInfo.origSlotIdx, e.id);
+    occupy(targetAnion, targetAnion.outerShell, slotIdx, e.id);
+    snapElectron(e, targetAnion, targetAnion.outerShell, slotIdx);
+    e.locked = true;
+    e.el.classList.add("locked");
+
+    transfers++;
+    pillTransfers.textContent = `Transfers: ${transfers}`;
+
+    updateChargeAndBrackets();
+    updateProgressUI();
+    updateStatusPill();
+    recomputeLearningVisibility();
+  }
+
+  function isComplete(){
+    if (atoms.length === 0) return false;
+    for (const atom of atoms){
+      if (atom.role === "cation" && countOuterElectrons(atom) !== 0) return false;
+      if (atom.role === "anion"  && countOuterElectrons(atom) !== 8) return false;
+    }
+    return true;
+  }
+
+  function updateStatusPill(){
+    if (atoms.length === 0){
+      pillState.textContent = "Ready";
+      pillState.className = "pill";
+      return;
+    }
+    if (stackedMode){
+      pillState.textContent = "Exam format";
+      pillState.className = "pill ok";
+      return;
+    }
+    if (isComplete()){
+      pillState.textContent = "Complete";
+      pillState.className = "pill ok";
+    } else {
+      pillState.textContent = "In progress";
+      pillState.className = "pill warn";
+    }
+  }
+
+  function updateProgressUI(){
+    progressKV.innerHTML = "";
+    if (atoms.length === 0) return;
+
+    const cations = atoms.filter(a => a.role === "cation");
+    const anions  = atoms.filter(a => a.role === "anion");
+
+    const cOuter = cations.map(a => countOuterElectrons(a));
+    const aOuter = anions.map(a => countOuterElectrons(a));
+
+    const items = [
+      { label: `Cations shown`, value: `${cations.length} (target ${targetC})` },
+      { label: `Anions shown`, value: `${anions.length} (target ${targetA})` },
+      { label: `Cation outer electrons remaining`, value: cOuter.join(", ") },
+      { label: `Anion outer electrons`, value: aOuter.map(v => `${v}/8`).join(", ") }
+    ];
+
+    for (const it of items){
+      const left = document.createElement("div");
+      left.innerHTML = `<b>${it.label}</b>`;
+      const right = document.createElement("div");
+      right.textContent = it.value;
+      progressKV.appendChild(left);
+      progressKV.appendChild(right);
+    }
+  }
+
+    // In learning mode, rows should appear as soon as the previous row is complete.
+    recomputeLearningVisibility();
+
+  function clearStage(){
+    stage.innerHTML = "";
+    atoms = [];
+    electrons = [];
+    atomsById = new Map();
+    electronsById = new Map();
+    nextAtomId = 1;
+    nextElectronId = 1;
+    transfers = 0;    pillTransfers.textContent = "Transfers: 0";
+  }
+
+  // --- Scene: Learning mode (up to 3 cations, 3 anions visible simultaneously) ---
+  function createLearningScene(cationSym, anionSym){
+    clearStage();
+
+    const counts = balancedCounts(cationSym, anionSym);
+    targetC = counts.nC;
+    targetA = counts.nA;
+
+    formulaOut.textContent = formulaString(cationSym, anionSym);
+
+    const anchors = slotAnchors();
+    const metalD = ELEMENTS[cationSym];
+    const nonD = ELEMENTS[anionSym];
+
+    // Build atoms
+    for (let i=0;i<targetC;i++){
+      const cfg = shellConfigForZ(metalD.Z);
+      const outer = outerShellIndexFromConfig(cfg);
+      const atom = {
+        id: nextAtomId++,
+        sym: cationSym,
+        role: "cation",
+        row: i,
+        charge: metalD.commonCharge,
+        cx: anchors.cation[i].x,
+        cy: anchors.cation[i].y,
+        config: cfg,
+        outerShell: outer,
+        maxShell: outer,
+        initialValence: cfg[outer-1],
+        shellSlots: null,
+        dropRadius: 120,
+        el:null, ringEls:null,
+        bracketEl:null, bracketSubEl:null, subEl:null,
+        chargeEl:null
+      };
+      atom.shellSlots = buildShellSlots(atom);
+      atoms.push(atom);
+      atomsById.set(atom.id, atom);
+      makeAtomEl(atom);
+    }
+
+    for (let i=0;i<targetA;i++){
+      const cfg = shellConfigForZ(nonD.Z);
+      const outer = outerShellIndexFromConfig(cfg);
+      const atom = {
+        id: nextAtomId++,
+        sym: anionSym,
+        role: "anion",
+        row: i,
+        charge: nonD.commonCharge,
+        cx: anchors.anion[i].x,
+        cy: anchors.anion[i].y,
+        config: cfg,
+        outerShell: outer,
+        maxShell: outer,
+        initialValence: cfg[outer-1],
+        shellSlots: null,
+        dropRadius: 120,
+        el:null, ringEls:null,
+        bracketEl:null, bracketSubEl:null, subEl:null,
+        chargeEl:null
+      };
+      atom.shellSlots = buildShellSlots(atom);
+      atoms.push(atom);
+      atomsById.set(atom.id, atom);
+      makeAtomEl(atom);
+    }
+
+    // Electrons: inner shells (locked dots) for all atoms
+    for (const atom of atoms){
+      for (let shellN=1; shellN<atom.outerShell; shellN++){
+        const need = atom.config[shellN-1];
+        if (need <= 0) continue;
+        for (let i=0;i<need;i++){
+          newElectron({
+            sourceAtomId: atom.id,
+            currentAtomId: atom.id,
+            shellN,
+            slotIndex: i,
+            type: "dot",
+            char: "•",
+            locked: true,
+            isInner: true
+          });
+        }
+      }
+    }
+
+    // Outer electrons
+    for (const atom of atoms){
+      const valence = atom.initialValence;
+      if (atom.role === "cation"){
+        for (let i=0;i<valence;i++){
+          newElectron({
+            sourceAtomId: atom.id,
+            currentAtomId: atom.id,
+            shellN: atom.outerShell,
+            slotIndex: i,
+            type: "dot",
+            char: "•",
+            locked: false,
+            isInner: false
+          });
+        }
+      } else {
+        for (let i=0;i<valence;i++){
+          newElectron({
+            sourceAtomId: atom.id,
+            currentAtomId: atom.id,
+            shellN: atom.outerShell,
+            slotIndex: i,
+            type: "cross",
+            char: "×",
+            locked: true,
+            isInner: false
+          });
+        }
+      }
+    }
+
+    stage.classList.toggle("hideInner", hideInner);
+    applyHideInnerToRings();
+    toggleInnerBtn.textContent = hideInner ? "Show inner electrons" : "Hide inner electrons";
+
+    // Start with a minimal visible set; reveal more atoms only when electron supply/demand requires it.
+    recomputeLearningVisibility();
+
+    updateChargeAndBrackets();
+    updateProgressUI();
+    updateStatusPill();
+  }
+
+  function forceCompleteLearningTransfers(){
+    // Move all outer-shell cation dots into anion outer shells until every anion has an octet.
+    const cations = atoms.filter(a => a.role === "cation");
+    const anions  = atoms.filter(a => a.role === "anion");
+
+    // Collect transferable electrons (outer-shell dots on cations)
+    const pool = [];
+    for (const c of cations){
+      for (const s of c.shellSlots[c.outerShell]){
+        if (!s.occupiedBy) continue;
+        const e = electronsById.get(s.occupiedBy);
+        if (!e) continue;
+        if (e.isInner) continue;
+        if (e.type !== "dot") continue;
+        // clear the cation slot now; we'll reassign
+        s.occupiedBy = null;
+        pool.push(e);
+      }
+    }
+
+    // Fill anions to 8 outer electrons (using first free slots in order)
+    let used = 0;
+    for (const a of anions){
+      // Count current outer electrons
+      const outerSlots = a.shellSlots[a.outerShell];
+      let current = 0;
+      for (const s of outerSlots) if (s.occupiedBy) current++;
+      const needed = Math.max(0, 8 - current);
+
+      for (let k=0; k<needed; k++){
+        const e = pool[used++];
+        if (!e) break;
+
+        // Find first free slot index
+        let idx = null;
+        for (let i=0;i<outerSlots.length;i++){
+          if (!outerSlots[i].occupiedBy){ idx = i; break; }
+        }
+        if (idx == null) break;
+
+        // Assign electron to anion slot
+        outerSlots[idx].occupiedBy = e.id;
+        e.currentAtomId = a.id;
+        e.shellN = a.outerShell;
+        e.slotIndex = idx;
+        e.x = outerSlots[idx].x;
+        e.y = outerSlots[idx].y;
+        e.el.style.left = e.x + "px";
+        e.el.style.top  = e.y + "px";
+        e.locked = true;
+        e.el.classList.add("locked");
+      }
+    }
+
+    transfers = used;
+    pillTransfers.textContent = `Transfers: ${transfers}`;
+
+    updateChargeAndBrackets();
+    updateProgressUI();
+    updateStatusPill();
+  }
+
+  function createCompletedLearningScene(cationSym, anionSym){
+    createLearningScene(cationSym, anionSym);
+    // After neutral setup, immediately complete transfers to show the finished dot-and-cross model.
+    forceCompleteLearningTransfers();
+    revealAllRows();
+  }
+
+
+  // --- Scene: Exam format mode (two grouped ions with subscripts) ---
+  function createExamFormatScene(cationSym, anionSym){
+    clearStage();
+
+    const counts = balancedCounts(cationSym, anionSym);
+    targetC = counts.nC;
+    targetA = counts.nA;
+
+    formulaOut.textContent = formulaString(cationSym, anionSym);
+
+    const anchors = slotAnchors();
+    const left = {x: anchors.cation[0].x, y: anchors.cation[0].y};
+    const right = {x: anchors.anion[0].x, y: anchors.anion[0].y};
+
+    // Cation group: empty outer shell, fixed full charge, subscript targetC
+    const metalD = ELEMENTS[cationSym];
+    const neutralCfg = shellConfigForZ(metalD.Z);
+    const neutralOuter = outerShellIndexFromConfig(neutralCfg);
+    const ionCfg = [...neutralCfg];
+    ionCfg[neutralOuter-1] = 0; // empty outer shell (e.g., Al: 2,8,0)
+
+    const cation = {
+      id: nextAtomId++,
+      sym: cationSym,
+      role: "cation",
+      charge: metalD.commonCharge,
+      cx: left.x,
+      cy: left.y,
+      config: ionCfg,
+      outerShell: neutralOuter,     // keep showing that outer ring, but empty
+      maxShell: neutralOuter,
+      initialValence: 0,
+      shellSlots: null,
+      dropRadius: 120,
+      el:null, ringEls:null,
+      bracketEl:null, bracketSubEl:null, subEl:null,
+      chargeEl:null
+    };
+    cation.shellSlots = buildShellSlots(cation);
+
+    // Anion group: full octet with specified dot/cross mix, fixed charge, subscript targetA
+    const nonD = ELEMENTS[anionSym];
+    const neutralCfgA = shellConfigForZ(nonD.Z);
+    const outerA = outerShellIndexFromConfig(neutralCfgA);
+    const ionCfgA = [...neutralCfgA];
+    ionCfgA[outerA-1] = 8;
+
+    const anion = {
+      id: nextAtomId++,
+      sym: anionSym,
+      role: "anion",
+      charge: nonD.commonCharge,
+      cx: right.x,
+      cy: right.y,
+      config: ionCfgA,
+      outerShell: outerA,
+      maxShell: outerA,
+      initialValence: 8,
+      shellSlots: null,
+      dropRadius: 120,
+      el:null, ringEls:null,
+      bracketEl:null, bracketSubEl:null, subEl:null,
+      chargeEl:null
+    };
+    anion.shellSlots = buildShellSlots(anion);
+
+    atoms.push(cation, anion);
+    atomsById.set(cation.id, cation);
+    atomsById.set(anion.id, anion);
+
+    makeAtomEl(cation);
+    makeAtomEl(anion);
+
+    // inner electrons (optional, obey hideInner)
+    for (const atom of atoms){
+      for (let shellN=1; shellN<atom.outerShell; shellN++){
+        const need = atom.config[shellN-1];
+        if (need <= 0) continue;
+        for (let i=0;i<need;i++){
+          newElectron({
+            sourceAtomId: atom.id,
+            currentAtomId: atom.id,
+            shellN,
+            slotIndex: i,
+            type: "dot",
+            char: "•",
+            locked: true,
+            isInner: true
+          });
+        }
+      }
+    }
+
+    // Outer electrons:
+    // Cation: none (empty outer shell)
+    // Anion: 6 crosses + 2 dots (as requested for oxide; generalised: we keep the pattern for any -2 anion)
+    // If the anion is O/S (-2): 6 crosses + 2 dots.
+    // If -1: 7 crosses + 1 dot. If -3: 5 crosses + 3 dots. This keeps "dots are transferred" idea.
+    const neededDots = Math.max(0, -nonD.commonCharge); // electrons gained
+    const crosses = 8 - neededDots;
+
+    // Fill crosses first then dots
+    for (let i=0;i<crosses;i++){
+      newElectron({
+        sourceAtomId: anion.id,
+        currentAtomId: anion.id,
+        shellN: anion.outerShell,
+        slotIndex: i,
+        type: "cross",
+        char: "×",
+        locked: true,
+        isInner: false
+      });
+    }
+    for (let j=0;j<neededDots;j++){
+      newElectron({
+        sourceAtomId: cation.id,
+        currentAtomId: anion.id,
+        shellN: anion.outerShell,
+        slotIndex: crosses + j,
+        type: "dot",
+        char: "•",
+        locked: true,
+        isInner: false
+      });
+    }
+
+    // Force brackets/charges ON with final charges
+    setIonVisual(cation, true, metalD.commonCharge);
+    setIonVisual(anion, true, nonD.commonCharge);
+
+    setOutsideSubscript(cation, targetC);
+    setOutsideSubscript(anion, targetA);
+
+
+    updateExamCountsDisplay();
+    stage.classList.toggle("hideInner", hideInner);
+    applyHideInnerToRings();
+    toggleInnerBtn.textContent = hideInner ? "Show inner electrons" : "Hide inner electrons";
+
+    updateProgressUI();
+    updateStatusPill();
+  }
+
+  function createScene(cationSym, anionSym){
+    if (stackedMode) createExamFormatScene(cationSym, anionSym);
+    else createLearningScene(cationSym, anionSym);
+  }
+
+  function repositionScene(){
+    if (atoms.length === 0) return;
+    const anchors = slotAnchors();
+
+    if (stackedMode){
+      // two atoms, centre-left and centre-right
+      const left = anchors.cation[1];
+      const right = anchors.anion[1];
+      const c = atoms.find(a => a.role === "cation");
+      const a = atoms.find(a => a.role === "anion");
+      if (!c || !a) return;
+      const mapping = new Map([[c.id, left],[a.id, right]]);
+      for (const atom of [c,a]){
+        const p = mapping.get(atom.id);
+        atom.cx = p.x; atom.cy = p.y;
+        atom.el.style.left = atom.cx + "px";
+        atom.el.style.top  = atom.cy + "px";
+        // rebuild slots and re-place electrons by their slot index
+        const oldOcc = {};
+        for (const shellN of [1,2,3,4]){
+          oldOcc[shellN] = atom.shellSlots[shellN].map(s => s.occupiedBy);
+        }
+        atom.shellSlots = buildShellSlots(atom);
+        for (const shellN of [1,2,3,4]){
+          const occ = oldOcc[shellN];
+          for (let k=0;k<occ.length;k++){
+            const eid = occ[k];
+            atom.shellSlots[shellN][k].occupiedBy = eid;
+            if (!eid) continue;
+            const e = electronsById.get(eid);
+            if (!e) continue;
+            e.x = atom.shellSlots[shellN][k].x;
+            e.y = atom.shellSlots[shellN][k].y;
+            e.el.style.left = e.x + "px";
+            e.el.style.top  = e.y + "px";
+          }
+        }
+      }
+      return;
+    }
+
+    // learning mode: up to 6 atoms fixed in slots (cations left top->bottom, anions right top->bottom)
+    const cations = atoms.filter(a => a.role === "cation");
+    const anions = atoms.filter(a => a.role === "anion");
+
+    const moveList = [];
+    for (let i=0;i<cations.length;i++) moveList.push([cations[i], anchors.cation[i]]);
+    for (let i=0;i<anions.length;i++) moveList.push([anions[i], anchors.anion[i]]);
+
+    for (const [atom, p] of moveList){
+      atom.cx = p.x; atom.cy = p.y;
+      atom.el.style.left = atom.cx + "px";
+      atom.el.style.top  = atom.cy + "px";
+
+      const oldOcc = {};
+      for (const shellN of [1,2,3,4]){
+        oldOcc[shellN] = atom.shellSlots[shellN].map(s => s.occupiedBy);
+      }
+      atom.shellSlots = buildShellSlots(atom);
+
+      for (const shellN of [1,2,3,4]){
+        const occ = oldOcc[shellN];
+        for (let k=0;k<occ.length;k++){
+          const eid = occ[k];
+          atom.shellSlots[shellN][k].occupiedBy = eid;
+          if (!eid) continue;
+          const e = electronsById.get(eid);
+          if (!e) continue;
+          e.x = atom.shellSlots[shellN][k].x;
+          e.y = atom.shellSlots[shellN][k].y;
+          e.el.style.left = e.x + "px";
+          e.el.style.top  = e.y + "px";
+        }
+      }
+    }
+  }
+
+
+  function applyHideInnerToRings(){
+    // When hideInner is ON, hide all rings except the atom's outer shell ring.
+    // (CSS can't do this per-atom because outer shells differ across elements.)
+    for (const atom of atoms){
+      for (const shellN of [1,2,3,4]){
+        const ringEl = atom.ringEls?.[shellN];
+        if (!ringEl) continue;
+        if (shellN > atom.maxShell){
+          ringEl.style.display = "none";
+          continue;
+        }
+        if (!hideInner){
+          ringEl.style.display = "block";
+        } else {
+          ringEl.style.display = (shellN === atom.outerShell) ? "block" : "none";
+        }
+      }
+    }
+  }
+
+  // Controls
+  renderTiles();
+
+  resetBtn.addEventListener("click", () => {
+    createScene(selectedMetal, selectedNonmetal);
+  });
+
+  toggleInnerBtn.addEventListener("click", () => {
+    hideInner = !hideInner;
+    stage.classList.toggle("hideInner", hideInner);
+    toggleInnerBtn.textContent = hideInner ? "Show inner electrons" : "Hide inner electrons";
+
+    // Re-apply visibility rules (including inner-shell electrons) without resetting the model
+    if (stackedMode){
+      setAtomAndElectronVisibility(() => true);
+    } else {
+      recomputeLearningVisibility();
+    }
+  });
+
+
+  toggleCoeffBtn.addEventListener("click", () => {
+    // Only meaningful in exam format, but we allow toggling anytime so it "sticks" when you switch.
+    showCoeffBefore = !showCoeffBefore;
+    toggleCoeffBtn.textContent = showCoeffBefore ? "Subscript after bracket" : "Coeff before bracket";
+    updateExamCountsDisplay();
+  });
+
+  toggleStackBtn.addEventListener("click", () => {
+    // To avoid complexity (and preserve meaning), only allow switching once the dot-and-cross model is complete.
+    if (!isComplete()){
+      alert("Finish the dot-and-cross model first, then switch format.");
+      return;
+    }
+
+    stackedMode = !stackedMode;
+    toggleStackBtn.textContent = stackedMode ? "Show learning mode" : "Show exam format";
+
+    // Rebuild, but always in the completed state so transferred electrons remain visible and correct.
+    if (stackedMode){
+      createExamFormatScene(selectedMetal, selectedNonmetal);
+    } else {
+      createCompletedLearningScene(selectedMetal, selectedNonmetal);
+    }
+  });
+
+  // Safety: if drag ends outside electron
+  stage.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const e = electronsById.get(drag.electronId);
+    const atom = atomsById.get(drag.origAtomId);
+    if (e && atom){
+      e.el.classList.remove("dragging");
+      occupy(atom, drag.origShellN, drag.origSlotIdx, e.id);
+      snapElectron(e, atom, drag.origShellN, drag.origSlotIdx);
+      updateChargeAndBrackets();
+      updateProgressUI();
+      updateStatusPill();
+    }
+    drag = null;
+  });
+
+  window.addEventListener("resize", () => { repositionScene(); applyHideInnerToRings(); });
+
+  // No auto-start; atoms appear when an element tile is pressed.
+})();
+</script>
+
+</body>
+</html>

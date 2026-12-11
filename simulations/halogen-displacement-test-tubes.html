@@ -1,0 +1,344 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halogen Displacement — Test Tube Simulation</title>
+<style>
+  :root{color-scheme:light;--ink:#172235;--muted:#64748b;--border:#cbd5e1;--blue:#2563eb;--stage:#eef2f6}
+  *{box-sizing:border-box}
+  body{font-family:Arial,Helvetica,sans-serif;background:#f3f5f8;color:var(--ink);margin:0;padding:24px 15px 42px}
+  .app{max-width:1080px;margin:auto}
+  h1{font-size:29px;margin:0 0 7px;text-align:center}
+  .intro{text-align:center;font-size:16px;line-height:1.45;margin:0 0 20px;color:#475569}
+  .stage{position:relative;background:var(--stage);border:1px solid #d5dce5;border-radius:22px;min-height:375px;padding:28px 20px 24px;overflow:hidden}
+  .tube-area{display:flex;justify-content:space-evenly;gap:18px;align-items:flex-start;position:relative}
+  .tube-block{width:30%;max-width:240px;text-align:center;border-radius:18px;padding:7px 5px 13px;cursor:pointer;position:relative;border:2px solid transparent;transition:background .2s,border-color .2s}
+  .tube-block:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .tube-block.selected{border-color:#9bb9ff;background:rgba(255,255,255,.55)}
+  .tube-shell{width:90px;height:245px;margin:9px auto 0;position:relative;transform-origin:50% 80%}
+  .tube{position:absolute;inset:0;border:6px solid #929da9;border-top:0;border-radius:0 0 43px 43px;background:rgba(255,255,255,.64);overflow:hidden}
+  .rim{position:absolute;height:18px;top:-8px;left:-6px;right:-6px;border:5px solid #8995a2;border-radius:50%;background:rgba(246,250,253,.93);z-index:5}
+  .liquid{position:absolute;left:2px;right:2px;bottom:2px;height:132px;background:rgba(214,240,244,.66);border-radius:0 0 35px 35px;transition:background 1.3s ease}
+  .liquid:before{content:"";position:absolute;top:-5px;left:0;right:0;height:11px;border-radius:50%;background:inherit;filter:brightness(1.05)}
+  .liquid:after{content:"";position:absolute;top:5px;left:9px;width:9px;height:89px;border-radius:14px;background:rgba(255,255,255,.24)}
+  .tube-title{font-size:21px;font-weight:800;margin:17px 0 5px}
+  .tube-sub{font-size:14px;color:#596779;line-height:1.3}
+  .result{min-height:40px;font-size:14px;font-weight:700;margin:11px auto 0;line-height:1.35;max-width:220px}
+  .result.success{color:#166534}.result.no{color:#854d0e}
+  .shake{animation:shake .18s ease-in-out 0s 10 alternate}
+  @keyframes shake{from{transform:translateX(-9px) rotate(-5deg)}to{transform:translateX(9px) rotate(5deg)}}
+  .dropper{pointer-events:none;position:absolute;width:33px;height:90px;z-index:12;opacity:0;transition:opacity .16s;transform:translate(-50%,-100%)}
+  .dropper.on{opacity:1}
+  .dropper:before{content:"";position:absolute;top:0;left:4px;width:25px;height:35px;background:#475569;border-radius:13px 13px 6px 6px}
+  .dropper:after{content:"";position:absolute;top:30px;left:12px;width:10px;height:55px;background:linear-gradient(90deg,#9ca7b4,#f8fafc,#8994a2);clip-path:polygon(0 0,100% 0,63% 100%,37% 100%)}
+  .droplet{pointer-events:none;position:absolute;width:11px;height:16px;z-index:13;border-radius:70% 30% 70% 30%;transform:rotate(45deg);opacity:0}
+  .droplet.falling{animation:fall .6s ease-in forwards}
+  @keyframes fall{0%{opacity:1;transform:translateY(0) rotate(45deg)}86%{opacity:1}100%{opacity:0;transform:translateY(105px) rotate(45deg)}}
+  .controls{margin-top:18px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}
+  .choice{background:#fff;border:1px solid var(--border);padding:9px 12px;border-radius:13px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .choice .choice-label{font-size:14px;font-weight:700;margin-right:5px}
+  button{border:1.5px solid #bdc6d3;background:#fff;border-radius:12px;padding:12px 17px;font-size:15px;font-weight:700;cursor:pointer;color:#1e293b}
+  button:hover:not(:disabled){background:#eef4ff}
+  button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+  button:disabled{opacity:.42;cursor:not-allowed}
+  button.primary{background:#e7f0ff;border-color:#4c8bf1}
+  .choice button{padding:9px 13px}
+  .choice button.active{background:#2563eb;color:#fff;border-color:#2563eb}
+  .status{min-height:24px;font-size:15px;color:#475569;text-align:center;margin:13px 0 0;font-weight:600}
+  .magnifier{position:absolute;z-index:15;width:84px;height:84px;border:6px solid #475569;border-radius:50%;background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 3px rgba(255,255,255,.5),0 4px 13px #0002;cursor:grab;touch-action:none;display:none;pointer-events:auto}
+  .magnifier.visible{display:block}.magnifier.dragging{cursor:grabbing}
+  .magnifier:after{content:"";position:absolute;width:47px;height:12px;background:#475569;transform:rotate(42deg);right:-29px;bottom:-11px;border-radius:8px}
+  .zoom-panel{display:none;background:#fff;border:1.5px solid #cad5e3;border-radius:19px;padding:16px 18px;margin:17px auto 0;box-shadow:0 3px 12px #0000000b}
+  .zoom-panel.visible{display:block}
+  .zoom-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .zoom-header h2{font-size:21px;margin:0}
+  .zoom-header .prompt{font-size:13px;color:var(--muted)}
+  .zoom-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr);gap:17px;align-items:center;margin-top:12px}
+  .zoom-canvas{display:block;width:100%;height:auto;background:#c9f4f7;border:1px solid #bed6db;border-radius:12px}
+  .zoom-details{font-size:15px;line-height:1.5}
+  .zoom-details p{margin:0 0 11px}
+  .eq{padding:12px;background:#f1f5f9;border-radius:11px;font-weight:700;line-height:1.55;overflow-wrap:anywhere}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:#475569}
+  .key{display:inline-flex;gap:5px;align-items:center}
+  .dot{width:16px;height:16px;border:2px solid #8895a4;border-radius:50%;display:inline-block;background:rgba(255,255,255,.45)}
+  .dot.molecule{background:#ffbe78;border-color:#a66b2f}
+  .note{font-size:14px;color:#475569;line-height:1.5;margin:15px auto 0;max-width:900px;text-align:center}
+  .note strong{color:#253347}
+  @media(max-width:700px){body{padding:16px 9px 32px}h1{font-size:24px}.stage{padding:15px 5px 18px;min-height:335px}.tube-area{gap:2px}.tube-block{width:33%;padding:4px 0 10px}.tube-shell{height:214px;width:72px}.tube{border-width:5px;border-radius:0 0 36px 36px}.rim{left:-5px;right:-5px}.liquid{height:112px}.tube-title{font-size:17px}.tube-sub,.result{font-size:12px}.result{min-height:53px}.zoom-layout{grid-template-columns:1fr}.choice{justify-content:center}.controls{gap:8px}.zoom-header h2{font-size:18px}}
+  @media(prefers-reduced-motion:reduce){.shake,.droplet.falling{animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>Halogen Displacement</h1>
+  <p class="intro">Compare what happens when a halogen is added to three potassium halide solutions.</p>
+  <section class="stage" id="stage" aria-label="Three test tubes">
+    <div class="dropper" id="dropper"></div>
+    <div class="droplet" id="droplet"></div>
+    <div class="tube-area" id="tubeArea">
+      <div class="tube-block selected" data-index="0" role="button" tabindex="0" aria-label="Inspect potassium chloride test tube">
+        <div class="tube-shell"><div class="tube"><div class="liquid"></div></div><div class="rim"></div></div>
+        <div class="tube-title">KCl</div><div class="tube-sub">Potassium chloride<br>Cl⁻ ions</div><div class="result" aria-live="polite"></div>
+      </div>
+      <div class="tube-block" data-index="1" role="button" tabindex="0" aria-label="Inspect potassium bromide test tube">
+        <div class="tube-shell"><div class="tube"><div class="liquid"></div></div><div class="rim"></div></div>
+        <div class="tube-title">KBr</div><div class="tube-sub">Potassium bromide<br>Br⁻ ions</div><div class="result" aria-live="polite"></div>
+      </div>
+      <div class="tube-block" data-index="2" role="button" tabindex="0" aria-label="Inspect potassium iodide test tube">
+        <div class="tube-shell"><div class="tube"><div class="liquid"></div></div><div class="rim"></div></div>
+        <div class="tube-title">KI</div><div class="tube-sub">Potassium iodide<br>I⁻ ions</div><div class="result" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="magnifier" id="magnifier" role="img" aria-label="Draggable magnifying glass showing the selected test tube"></div>
+  </section>
+  <div class="controls">
+    <div class="choice" role="group" aria-label="Choose a halogen">
+      <span class="choice-label">Halogen to add:</span>
+      <button type="button" class="active" data-halogen="Cl2" aria-pressed="true">Chlorine (Cl₂)</button>
+      <button type="button" data-halogen="Br2" aria-pressed="false">Bromine (Br₂)</button>
+      <button type="button" data-halogen="I2" aria-pressed="false">Iodine (I₂)</button>
+    </div>
+    <button type="button" class="primary" id="addBtn">Add halogen</button>
+    <button type="button" class="primary" id="shakeBtn" disabled>Shake</button>
+    <button type="button" id="magnifyBtn" aria-pressed="false">Show magnifying glass</button>
+    <button type="button" id="resetBtn">Reset</button>
+  </div>
+  <p class="status" id="status" aria-live="polite">Choose a halogen, then add it to all three test tubes.</p>
+  <section class="zoom-panel" id="zoomPanel" aria-label="Particle magnification">
+    <div class="zoom-header"><h2 id="zoomTitle">Inside potassium chloride (KCl)</h2><span class="prompt">Click a test tube or drag the magnifying glass to inspect it</span></div>
+    <div class="zoom-layout">
+      <div><canvas class="zoom-canvas" id="particleCanvas" width="540" height="290" aria-label="Moving ions and halogen molecules"></canvas>
+        <div class="legend"><span class="key"><span class="dot"></span> K⁺ and halide ions (separate circles)</span><span class="key"><span class="dot molecule"></span> Halogen molecules (X₂)</span></div>
+      </div>
+      <div class="zoom-details">
+        <p id="particleNote">Potassium and chloride ions move independently in solution.</p>
+        <div class="eq" id="equation">KCl(aq) → K⁺(aq) + Cl⁻(aq)</div>
+      </div>
+    </div>
+  </section>
+  <p class="note"><strong>Reactivity:</strong> chlorine &gt; bromine &gt; iodine. A more reactive halogen displaces a less reactive halide. The particle view uses the same <strong>labelled, moving circles</strong> for K⁺, Cl⁻, Br⁻, I⁻, Cl₂, Br₂ and I₂ as the Displacement_SIM.</p>
+</main>
+<script>
+(() => {
+  'use strict';
+  const salts = [
+    {name:'potassium chloride',formula:'KCl',ion:'Cl-'},
+    {name:'potassium bromide',formula:'KBr',ion:'Br-'},
+    {name:'potassium iodide',formula:'KI',ion:'I-'}
+  ];
+  const hProps = {
+    Cl2:{name:'chlorine',ion:'Cl-',rank:3,color:'#c9e18e',particle:'rgba(160,235,170,.85)',stroke:'rgba(40,90,50,.55)'},
+    Br2:{name:'bromine',ion:'Br-',rank:2,color:'#e99038',particle:'rgba(255,190,120,.85)',stroke:'rgba(120,70,20,.55)'},
+    I2: {name:'iodine',ion:'I-',rank:1,color:'#a66b40',particle:'rgba(160,95,45,.85)',stroke:'rgba(80,40,20,.65)'}
+  };
+  const ionRank = {'Cl-':3,'Br-':2,'I-':1};
+  const ionToHalogen = {'Cl-':'Cl2','Br-':'Br2','I-':'I2'};
+  const labels = {'K+':'K⁺','Cl-':'Cl⁻','Br-':'Br⁻','I-':'I⁻','Cl2':'Cl₂','Br2':'Br₂','I2':'I₂'};
+  const stage=document.getElementById('stage'), blocks=[...document.querySelectorAll('.tube-block')];
+  const addBtn=document.getElementById('addBtn'), shakeBtn=document.getElementById('shakeBtn');
+  const magBtn=document.getElementById('magnifyBtn'), mag=document.getElementById('magnifier');
+  const panel=document.getElementById('zoomPanel'), status=document.getElementById('status');
+  const dropper=document.getElementById('dropper'), droplet=document.getElementById('droplet');
+  const canvas=document.getElementById('particleCanvas'), ctx=canvas.getContext('2d');
+  const n=6, countMolecules=n/2, W=canvas.width,H=canvas.height;
+  let selected=0, halogen='Cl2', phase='ready', magnified=false, runId=0, timers=[];
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  let tubes=[];
+
+  const wait=(fn,delay)=>{const own=runId;timers.push(setTimeout(()=>{if(own===runId)fn();},delay));};
+  function cancelTimers(){runId++;timers.forEach(clearTimeout);timers=[];}
+  function particle(type,key,x=null,y=null){
+    const r=type==='molecule'?23:19;
+    return {type,key,x:x??rand(r+12,W-r-12),y:y??rand(r+12,H-r-12),
+      vx:rand(-.65,.65),vy:rand(-.65,.65),r};
+  }
+  function makeTube(s){
+    const a=[];
+    for(let i=0;i<n;i++){a.push(particle('ion','K+'));a.push(particle('ion',s.ion));}
+    return {salt:s,particles:a,hasReacted:false,reactionCount:0};
+  }
+  function colourFor(key){return hProps[key].color;}
+  function updateLiquid(i,key){blocks[i].querySelector('.liquid').style.background=key?colourFor(key):'rgba(214,240,244,.66)';}
+  function setResult(i,txt,type=''){
+    const e=blocks[i].querySelector('.result'); e.textContent=txt;e.className='result'+(type?' '+type:'');
+  }
+  function reset(){
+    cancelTimers();phase='ready';tubes=salts.map(makeTube);
+    blocks.forEach((b,i)=>{b.querySelector('.tube-shell').classList.remove('shake');updateLiquid(i,null);setResult(i,'');});
+    addBtn.disabled=false;shakeBtn.disabled=true;
+    document.querySelectorAll('[data-halogen]').forEach(b=>b.disabled=false);
+    dropper.classList.remove('on');droplet.classList.remove('falling');
+    status.textContent='Choose a halogen, then add it to all three test tubes.';
+    selectTube(selected);
+  }
+  function chooseHalogen(key){
+    if(phase!=='ready')return;
+    halogen=key;
+    document.querySelectorAll('[data-halogen]').forEach(b=>{
+      const active=b.dataset.halogen===key;
+      b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
+    });
+    status.textContent=`Selected ${hProps[key].name}. Add it to all three test tubes.`;
+  }
+  document.querySelectorAll('[data-halogen]').forEach(b=>b.addEventListener('click',()=>chooseHalogen(b.dataset.halogen)));
+  function toolPosition(i){
+    const sr=stage.getBoundingClientRect(),r=blocks[i].querySelector('.tube').getBoundingClientRect();
+    const x=r.left-sr.left+r.width/2;
+    dropper.style.left=x+'px';dropper.style.top=(r.top-sr.top+3)+'px';
+    droplet.style.left=(x-5)+'px';droplet.style.top=(r.top-sr.top+8)+'px';
+    droplet.style.background=colourFor(halogen);
+  }
+  function addToTube(i){
+    toolPosition(i);dropper.classList.add('on');droplet.classList.remove('falling');
+    void droplet.offsetWidth;droplet.classList.add('falling');
+    wait(()=>{
+      dropper.classList.remove('on');
+      updateLiquid(i,halogen);
+      for(let k=0;k<countMolecules;k++)tubes[i].particles.push(particle('molecule',halogen));
+      if(selected===i)updateInfo();
+    },640);
+  }
+  addBtn.addEventListener('click',()=>{
+    if(phase!=='ready')return;
+    phase='adding';addBtn.disabled=true;shakeBtn.disabled=true;
+    document.querySelectorAll('[data-halogen]').forEach(b=>b.disabled=true);
+    status.textContent=`Adding ${hProps[halogen].name} to each test tube…`;
+    for(let i=0;i<3;i++)wait(()=>addToTube(i),i*900);
+    wait(()=>{phase='added';shakeBtn.disabled=false;status.textContent='Halogen added. Shake the test tubes to observe whether displacement occurs.';updateInfo();},3500);
+  });
+  function canReact(t){return hProps[halogen].rank>ionRank[t.salt.ion];}
+  function reactOne(t){
+    // X2 + 2Y- -> 2X- + Y2. K+ is unchanged; particles are conserved.
+    const mIndex=t.particles.findIndex(p=>p.type==='molecule'&&p.key===halogen);
+    if(mIndex===-1)return;
+    const ionIndices=[];
+    t.particles.forEach((p,i)=>{if(p.type==='ion'&&p.key===t.salt.ion&&ionIndices.length<2)ionIndices.push(i);});
+    if(ionIndices.length<2)return;
+    const m=t.particles[mIndex];
+    const convertedMol=ionToHalogen[t.salt.ion];
+    m.key=convertedMol;
+    for(const k of ionIndices)t.particles[k].key=hProps[halogen].ion;
+    t.reactionCount++;
+  }
+  shakeBtn.addEventListener('click',()=>{
+    if(phase!=='added')return;
+    phase='shaking';shakeBtn.disabled=true;
+    status.textContent='Shaking the test tubes…';
+    blocks.forEach(b=>{const e=b.querySelector('.tube-shell');e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');});
+    for(let step=1;step<=countMolecules;step++){
+      wait(()=>tubes.forEach((t,i)=>{
+        if(canReact(t)){reactOne(t);t.hasReacted=true;updateLiquid(i,ionToHalogen[t.salt.ion]);}
+      }),step*460);
+    }
+    wait(()=>{
+      phase='done';blocks.forEach((b,i)=>{
+        b.querySelector('.tube-shell').classList.remove('shake');
+        const t=tubes[i];
+        if(t.hasReacted){const product=ionToHalogen[t.salt.ion];
+          setResult(i,`${hProps[product].name[0].toUpperCase()+hProps[product].name.slice(1)} formed — displacement`,'success');
+        } else setResult(i,'No displacement — colour unchanged','no');
+      });
+      status.textContent='Reaction complete. Use the magnifier to compare reactants and products, or press Reset.';
+      updateInfo();
+    },2200);
+  });
+  function selectTube(i){
+    selected=i;blocks.forEach((b,k)=>b.classList.toggle('selected',i===k));
+    updateInfo();positionMagnifier();
+  }
+  blocks.forEach((b,i)=>{
+    b.addEventListener('click',()=>selectTube(i));
+    b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectTube(i);}});
+  });
+  function positionMagnifier(){
+    const r=blocks[selected].querySelector('.tube').getBoundingClientRect(),s=stage.getBoundingClientRect();
+    mag.style.left=(r.left-s.left+r.width/2-mag.offsetWidth/2)+'px';
+    mag.style.top=(r.top-s.top+82)+'px';
+  }
+  function toggleMagnifier(){
+    magnified=!magnified;mag.classList.toggle('visible',magnified);panel.classList.toggle('visible',magnified);
+    magBtn.textContent=magnified?'Hide magnifying glass':'Show magnifying glass';
+    magBtn.setAttribute('aria-pressed',String(magnified));
+    if(magnified){positionMagnifier();updateInfo();}
+  }
+  magBtn.addEventListener('click',toggleMagnifier);
+  let dragging=false,dragDX=0,dragDY=0;
+  mag.addEventListener('pointerdown',e=>{
+    dragging=true;mag.classList.add('dragging');mag.setPointerCapture(e.pointerId);
+    const r=mag.getBoundingClientRect();dragDX=e.clientX-r.left;dragDY=e.clientY-r.top;
+    e.preventDefault();
+  });
+  mag.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    const r=stage.getBoundingClientRect();
+    mag.style.left=Math.max(0,Math.min(stage.clientWidth-mag.offsetWidth,e.clientX-r.left-dragDX))+'px';
+    mag.style.top=Math.max(0,Math.min(stage.clientHeight-mag.offsetHeight,e.clientY-r.top-dragDY))+'px';
+    // Switch to the nearest tube as the magnifying glass moves.
+    const mx=e.clientX-dragDX+mag.offsetWidth/2,my=e.clientY-dragDY+mag.offsetHeight/2;
+    let nearest=selected,best=Infinity;
+    blocks.forEach((b,i)=>{const bb=b.querySelector('.tube').getBoundingClientRect();
+      const d=Math.hypot(mx-(bb.left+bb.width/2),my-(bb.top+bb.height/2));
+      if(d<best){best=d;nearest=i;}
+    });
+    if(nearest!==selected){selected=nearest;blocks.forEach((b,i)=>b.classList.toggle('selected',i===selected));updateInfo();}
+  });
+  function stopDragging(){if(!dragging)return;dragging=false;mag.classList.remove('dragging');positionMagnifier();}
+  mag.addEventListener('pointerup',stopDragging);mag.addEventListener('pointercancel',stopDragging);
+  function equationFor(t){
+    if(phase==='ready')return `${t.salt.formula}(aq) → K⁺(aq) + ${labels[t.salt.ion]}(aq)`;
+    if(phase==='adding'||phase==='added')return `${labels[halogen]} added to ${t.salt.formula}(aq)`;
+    if(!canReact(t))return 'No reaction — the added halogen is not more reactive.';
+    const newSalt='K'+hProps[halogen].ion.replace('-','');
+    return `${labels[halogen]} + 2${t.salt.formula} → 2${newSalt} + ${labels[ionToHalogen[t.salt.ion]]}`;
+  }
+  function updateInfo(){
+    const t=tubes[selected];if(!t)return;
+    document.getElementById('zoomTitle').textContent=`Inside ${t.salt.name} (${t.salt.formula})`;
+    document.getElementById('equation').textContent=equationFor(t);
+    const note=document.getElementById('particleNote');
+    if(phase==='ready')note.textContent=`A colourless solution containing separate K⁺ and ${labels[t.salt.ion]} ions. No halogen molecules have been added yet.`;
+    else if(phase==='shaking'&&canReact(t))note.textContent=`Displacement in progress: ${labels[halogen]} becomes ${labels[hProps[halogen].ion]}, while two ${labels[t.salt.ion]} ions form one ${labels[ionToHalogen[t.salt.ion]]} molecule.`;
+    else if(t.hasReacted)note.textContent=`The ${hProps[halogen].name} molecules have produced ${labels[hProps[halogen].ion]} ions. ${hProps[ionToHalogen[t.salt.ion]].name[0].toUpperCase()+hProps[ionToHalogen[t.salt.ion]].name.slice(1)} molecules have formed. K⁺ ions are unchanged.`;
+    else if(phase==='done')note.textContent=`No displacement. ${labels[halogen]} molecules and ${labels[t.salt.ion]} ions remain in solution; K⁺ ions are spectators.`;
+    else note.textContent=`The solution contains K⁺, ${labels[t.salt.ion]} and ${labels[halogen]} particles. Shake to see whether they react.`;
+  }
+  const cap=(n,a,b)=>Math.max(a,Math.min(b,n));
+  function renderParticle(p){
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    if(p.type==='molecule'){
+      const d=hProps[p.key];ctx.fillStyle=d.particle;ctx.strokeStyle=d.stroke;
+    } else {ctx.fillStyle='rgba(255,255,255,.08)';ctx.strokeStyle='rgba(80,80,80,.35)';}
+    ctx.lineWidth=2;ctx.fill();ctx.stroke();
+    ctx.fillStyle='#172235';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font=(p.type==='molecule'?'bold 17px':'17px')+' Arial, sans-serif';
+    ctx.fillText(labels[p.key],p.x,p.y+1);
+  }
+  let prev=0;
+  function animate(now){
+    const dt=prev?Math.min((now-prev)/16.67,2):1;prev=now;
+    if(magnified){
+      ctx.fillStyle='#c9f4f7';ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle='#a1bdc1';ctx.lineWidth=4;ctx.strokeRect(3,3,W-6,H-6);
+      const t=tubes[selected];
+      if(t){for(const p of t.particles){
+        p.vx=cap(p.vx+rand(-.04,.04)*dt,-.95,.95);
+        p.vy=cap(p.vy+rand(-.04,.04)*dt,-.95,.95);
+        p.x+=p.vx*dt;p.y+=p.vy*dt;
+        if(p.x<p.r+8){p.x=p.r+8;p.vx=Math.abs(p.vx)}
+        if(p.x>W-p.r-8){p.x=W-p.r-8;p.vx=-Math.abs(p.vx)}
+        if(p.y<p.r+8){p.y=p.r+8;p.vy=Math.abs(p.vy)}
+        if(p.y>H-p.r-8){p.y=H-p.r-8;p.vy=-Math.abs(p.vy)}
+        renderParticle(p);
+      }}
+    }
+    requestAnimationFrame(animate);
+  }
+  document.getElementById('resetBtn').addEventListener('click',reset);
+  window.addEventListener('resize',()=>{if(magnified&&!dragging)positionMagnifier();});
+  reset();requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

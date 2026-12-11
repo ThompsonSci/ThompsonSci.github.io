@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Covalent Bonding: Multiple Bonds + Shell Overlap</title>
+  <style>
+    :root{
+      --bg:#e9eef3;
+      --panel:#ffffff;
+      --ink:#111;
+      --muted:#5a6672;
+      --btn:#f2f2f2;
+      --btnHover:#e6e6e6;
+      --shell:#9aa6b2;
+
+      /* Tile styling (aligned to the ionic “boxed picker” look) */
+      --line:#d7dde6;
+      --pickAccent:#1f6feb;
+      --shadow:0 10px 30px rgba(0,0,0,.08);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--ink);
+    }
+    .wrap{ max-width:1400px; margin:16px auto; padding:0 12px; }
+    h1{ margin:0 0 10px 2px; font-size:20px; font-weight:700; }
+
+    /* 3-column layout: controls | canvas | picker */
+    .grid{
+      display:grid;
+      grid-template-columns: 340px 1fr 240px;
+      gap:12px;
+      align-items:start;
+    }
+
+    .panel{
+      background:var(--panel);
+      border-radius:12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.06);
+      padding:12px;
+    }
+
+    .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button{
+      font:inherit;
+      font-size:13px;
+      border-radius:10px;
+      border:1px solid #cfd6dd;
+      background:var(--btn);
+      padding:8px 10px;
+      cursor:pointer;
+    }
+    button:hover{ background:var(--btnHover); }
+
+    /* BIG instructions box */
+    .toast{
+      margin-top:10px;
+      font-size:20px;          /* bigger */
+      color:#233042;           /* darker for readability */
+      line-height:1.35;
+      padding:14px;
+      border:2px solid #cfd6dd; /* stronger border */
+      border-radius:12px;
+      background:#fbfcfe;
+      font-weight:700;         /* bolder */
+    }
+    .toast strong{ font-weight:900; }
+
+    .canvasWrap{
+      position:relative;
+      border-radius:12px;
+      overflow:hidden;
+      background: linear-gradient(180deg, #f8fbff, #eef5ff);
+      border:1px solid #d7dee6;
+      height:720px;
+    }
+    canvas{ display:block; width:100%; height:100%; }
+
+    /* Right-side picker panel (ionic-style tiles) */
+    .controlBlock{
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:#fff;
+      padding:10px;
+      box-shadow:var(--shadow);
+    }
+    .controlBlock h2{
+      margin:0 0 8px;
+      font-size:12px;
+      letter-spacing:.2px;
+      color:var(--muted);
+      font-weight:900;
+      text-transform:uppercase;
+    }
+    .tileGrid{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap:8px;
+    }
+    .tile{
+      position:relative;
+      border:1px solid var(--line);
+      border-radius:12px;
+      background:#fff;
+      padding:6px 6px 8px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .04s ease, border-color .12s ease, box-shadow .12s ease;
+      min-height:78px;
+    }
+    .tile:hover{
+      border-color:#c1c9d6;
+      box-shadow:0 10px 24px rgba(0,0,0,.08);
+      transform: translateY(-1px);
+    }
+    .tile.selected{
+      border-color: rgba(31,111,235,.65);
+      box-shadow: 0 0 0 3px rgba(31,111,235,.14);
+    }
+    .tile .Z{
+      position:absolute;
+      bottom:5px; left:6px;
+      font-size:10px;
+      color:var(--muted);
+      font-weight:850;
+    }
+    .tile .sym{
+      text-align:center;
+      font-size:15px;
+      font-weight:950;
+      line-height:1.1;
+      margin-top:14px;
+      letter-spacing:.2px;
+      color: var(--pickAccent);
+    }
+    .tile .name{
+      text-align:center;
+      font-size:10px;
+      color:var(--muted);
+      margin-top:3px;
+      line-height:1.1;
+      font-weight:800;
+    }
+    .tile .val{
+      position:absolute;
+      top:5px; left:6px;
+      font-size:10px;
+      color:var(--muted);
+      font-weight:850;
+    }
+
+    @media (max-width: 1200px){
+      .grid{ grid-template-columns: 1fr; }
+      .tileGrid{ grid-template-columns: repeat(4, minmax(0,1fr)); }
+    }
+    @media (max-width: 650px){
+      .tileGrid{ grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .toast{ font-size:18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Covalent Bonding: Multiple Bonds (Slots) + Shell Overlap</h1>
+
+    <div class="grid">
+      <!-- LEFT: controls/instructions -->
+      <div class="panel">
+        <div class="row" style="margin-bottom:10px;">
+          <button id="toggleInner">Hide inner electrons</button>
+          <button id="swapStyle">Swap selected atom to crosses</button>
+          <button id="reset">Reset</button>
+        </div>
+
+        <div class="toast" id="status">
+          Add atoms by clicking the atom symbols on the right.<br><br>
+          Rotate the atom by clicking on the atom nucleus.<br><br>
+          Find two sets of unpaired electrons and bring them close to each other so they form a <strong>covalent bond</strong>.
+        </div>
+      </div>
+
+      <!-- CENTRE: canvas -->
+      <div class="panel">
+        <div class="canvasWrap">
+          <canvas id="c"></canvas>
+        </div>
+      </div>
+
+      <!-- RIGHT: element tiles (periodic-table order by atomic number) -->
+      <div class="controlBlock">
+        <h2>Add an atom</h2>
+        <div class="tileGrid" id="atomGrid"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const statusEl = document.getElementById('status');
+  const toggleInnerBtn = document.getElementById('toggleInner');
+  const swapStyleBtn = document.getElementById('swapStyle');
+  const atomGrid = document.getElementById('atomGrid');
+
+  function cssVar(name, fallback){
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  }
+
+  let dpr = window.devicePixelRatio || 1;
+  function resize(){
+    const wrap = canvas.parentElement;
+    dpr = window.devicePixelRatio || 1;
+    canvas.width  = Math.floor(wrap.clientWidth  * dpr);
+    canvas.height = Math.floor(wrap.clientHeight * dpr);
+    canvas.style.width  = wrap.clientWidth + 'px';
+    canvas.style.height = wrap.clientHeight + 'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+
+  const ATOMS = {
+    H:  { symbol:'H',  valence:1, shells:[1],      nucleusR:27 },
+    C:  { symbol:'C',  valence:4, shells:[2,4],    nucleusR:30 },
+    N:  { symbol:'N',  valence:5, shells:[2,5],    nucleusR:30 },
+    O:  { symbol:'O',  valence:6, shells:[2,6],    nucleusR:30 },
+    F:  { symbol:'F',  valence:7, shells:[2,7],    nucleusR:30 },
+    Cl: { symbol:'Cl', valence:7, shells:[2,8,7],  nucleusR:33 }
+  };
+
+  // Periodic-table order (by Z) for the supported set
+  const ELEMENT_TILES = [
+    { sym:'H',  name:'Hydrogen', Z:1,  valence:1 },
+    { sym:'C',  name:'Carbon',   Z:6,  valence:4 },
+    { sym:'N',  name:'Nitrogen', Z:7,  valence:5 },
+    { sym:'O',  name:'Oxygen',   Z:8,  valence:6 },
+    { sym:'F',  name:'Fluorine', Z:9,  valence:7 },
+    { sym:'Cl', name:'Chlorine', Z:17, valence:7 },
+  ];
+
+  // ----- State -----
+  let atoms = [];
+  let electrons = []; // outer-shell electrons only
+  let bonds = [];     // {lo,hi, pairs:[{a:id,b:id,slot:-1|0|1}], ...}
+  let nextAtomId = 1;
+  let nextElectronId = 1;
+
+  let showInnerElectrons = true;
+  let selectedAtomId = null;
+
+  // ----- Helpers -----
+  const dist = (ax,ay,bx,by) => Math.hypot(bx-ax, by-ay);
+  const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+  const unit = (ax,ay,bx,by) => {
+    const dx = bx-ax, dy = by-ay;
+    const m = Math.hypot(dx,dy) || 1;
+    return {x:dx/m, y:dy/m};
+  };
+  const wrapAngle = (a) => {
+    while(a <= -Math.PI) a += Math.PI*2;
+    while(a >  Math.PI) a -= Math.PI*2;
+    return a;
+  };
+
+  function setStatus(html){ statusEl.innerHTML = html; }
+  function selectAtom(atomId){
+    selectedAtomId = atomId;
+    updateSwapStyleButton();
+  }
+  function updateSwapStyleButton(){
+    const atom = getAtomById(selectedAtomId);
+    if(!atom){
+      swapStyleBtn.textContent = 'Swap selected atom to crosses';
+      return;
+    }
+    swapStyleBtn.textContent = atom.electronStyle === 'cross'
+      ? 'Swap selected atom to dots'
+      : 'Swap selected atom to crosses';
+  }
+  function getAtomById(id){ return atoms.find(a => a.id === id); }
+  function getElectronById(id){ return electrons.find(e => e.id === id); }
+  function getBond(lo,hi){ return bonds.find(b => b.lo===lo && b.hi===hi); }
+
+  function shellRadius(atom, shellIndex){
+    return (atom.nucleusR + 27) + shellIndex*27;
+  }
+  function outerRFor(atom){
+    return shellRadius(atom, atom.shells.length - 1);
+  }
+
+  // ----- Non-overlapping spawn positioning -----
+  let addCount = 0;
+
+  function canPlaceAtomAt(x, y, newOuterR){
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+
+    const pad = newOuterR + 10;
+    if(x < pad || x > w - pad || y < pad || y > h - pad) return false;
+
+    const margin = 16;
+    for(const a of atoms){
+      const minD = (a.outerR + newOuterR + margin);
+      if(dist(x, y, a.x, a.y) < minD) return false;
+    }
+    return true;
+  }
+
+  function nextSpawnPosFor(sym){
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+    const cx = w/2, cy = h/2;
+
+    const newOuterR = outerRFor({ nucleusR: ATOMS[sym].nucleusR, shells: ATOMS[sym].shells });
+
+    const startAng = (addCount * 0.9) % (Math.PI * 2);
+    addCount++;
+
+    const maxAttempts = 240;
+    const stepR = 18;
+    const stepAng = Math.PI / 10;
+
+    for(let i=0; i<maxAttempts; i++){
+      const ring = Math.floor(i / 20);
+      const ang = startAng + i * stepAng;
+      const r = ring * stepR;
+
+      const x = cx + Math.cos(ang) * r;
+      const y = cy + Math.sin(ang) * r;
+
+      if(canPlaceAtomAt(x, y, newOuterR)) return { x, y };
+    }
+
+    for(let yy = 60; yy < h - 60; yy += 40){
+      for(let xx = 60; xx < w - 60; xx += 40){
+        if(canPlaceAtomAt(xx, yy, newOuterR)) return { x: xx, y: yy };
+      }
+    }
+
+    return { x: cx, y: cy };
+  }
+
+  // ----- Valence placement -----
+  const SITE_ANGLES = {
+    top:   -Math.PI/2,
+    right:  0,
+    bottom: Math.PI/2,
+    left:   Math.PI
+  };
+  const SITE_ORDER = ['top','right','bottom','left'];
+  const PAIR_DELTA = 0.14;
+
+  function valenceAngleForIndex(i){
+    const site = SITE_ORDER[i % 4];
+    const base = SITE_ANGLES[site];
+    const isSecond = i >= 4;
+    const delta = isSecond ? +PAIR_DELTA : 0;
+    return { site, angle: base + delta };
+  }
+
+  const INSTR_HTML =
+    'Add atoms by clicking the atom symbols on the right.<br><br>' +
+    'Rotate the atom by clicking on the atom nucleus.<br><br>' +
+    'Click an atom to select it, then use the button (or right-click the atom) to swap its electrons between <strong>dots</strong> and <strong>crosses</strong>.<br><br>' +
+    'Find two sets of unpaired electrons and bring them close to each other so they form a <strong>covalent bond</strong>.';
+
+  function spawnAtom(sym, x, y){
+    const d = ATOMS[sym];
+    const atom = {
+      id: nextAtomId++,
+      sym,
+      x, y,
+      nucleusR: d.nucleusR,
+      shells: d.shells.slice(),
+      valence: clamp(d.valence, 0, 8),
+      rot: 0,
+      electronStyle: 'dot'
+    };
+    atom.outerR = outerRFor(atom);
+    atoms.push(atom);
+    selectAtom(atom.id);
+
+    // outer electrons
+    for(let i=0; i<atom.valence; i++){
+      const v = valenceAngleForIndex(i);
+      electrons.push({
+        id: nextElectronId++,
+        ownerAtomId: atom.id,
+        baseSite: v.site,
+        angle: v.angle,
+        bond: null,
+        consumed: false,
+        isDragging: false,
+        x: 0, y: 0
+      });
+    }
+
+    setStatus(INSTR_HTML);
+  }
+
+  function reset(){
+    atoms = [];
+    electrons = [];
+    bonds = [];
+    nextAtomId = 1;
+    nextElectronId = 1;
+    addCount = 0;
+    selectedAtomId = null;
+    updateSwapStyleButton();
+
+    setStatus(INSTR_HTML);
+    draw();
+  }
+
+  // ----- Electron availability / unpaired -----
+  function isElectronAvailable(e){
+    return e && !e.bond && !e.consumed;
+  }
+  function isElectronUnpaired(e){
+    if(!isElectronAvailable(e)) return false;
+    const atomId = e.ownerAtomId;
+    const site = e.baseSite;
+    let count = 0;
+    for(const other of electrons){
+      if(other.ownerAtomId !== atomId) continue;
+      if(!isElectronAvailable(other)) continue;
+      if(other.baseSite !== site) continue;
+      count++;
+    }
+    return count === 1;
+  }
+  function unpairedElectrons(atomId){
+    return electrons.filter(e => e.ownerAtomId===atomId && isElectronUnpaired(e));
+  }
+
+  // ----- Rotation -----
+  function rotateAtomCW(atom){
+    atom.rot = (atom.rot + 1) % 4;
+  }
+
+  // ----- Electron layout -----
+  function electronWorldPos(atom, ang, radius){
+    const rotAng = atom.rot * (Math.PI/2);
+    const a = ang + rotAng;
+    return {
+      x: atom.x + Math.cos(a)*radius,
+      y: atom.y + Math.sin(a)*radius
+    };
+  }
+
+  function layoutElectrons(){
+    for(const e of electrons){
+      const A = getAtomById(e.ownerAtomId);
+      if(!A) continue;
+      const r = A.outerR;
+
+      if(e.consumed){
+        const p = electronWorldPos(A, e.angle, r);
+        e.x = p.x; e.y = p.y;
+        continue;
+      }
+
+      if(e.isDragging){
+        const dx = e.x - A.x;
+        const dy = e.y - A.y;
+        let ang = Math.atan2(dy, dx);
+        const rotAng = A.rot * (Math.PI/2);
+        ang = wrapAngle(ang - rotAng);
+        e.angle = ang;
+      }
+
+      const p = electronWorldPos(A, e.angle, r);
+      e.x = p.x;
+      e.y = p.y;
+    }
+  }
+
+  // ----- Multiple bonding slots + overlap -----
+  const SLOT_INDICES = [-1, 0, +1];
+  const SLOT_SPACING = 12;
+  const SLOT_CLAIM_RADIUS = 18;
+  const ELECTRON_BOND_DIST = 16;
+  const ATTACH_MARGIN = 18;
+
+  const OVERLAP_BASE = 2;
+  const OVERLAP_STEP = 4;
+  const OVERLAP_MAX  = 16;
+
+  function overlapForOrder(order){
+    if(order <= 0) return 0;
+    return Math.min(OVERLAP_MAX, OVERLAP_BASE + (order - 1) * OVERLAP_STEP);
+  }
+  function touchPointFor(A,B){
+    const lo = Math.min(A.id,B.id), hi = Math.max(A.id,B.id);
+    const b = getBond(lo,hi);
+    const order = b ? clamp(b.pairs.length, 1, 3) : 1;
+    const ov = overlapForOrder(order);
+
+    const u = unit(A.x,A.y,B.x,B.y);
+    const ax = A.x + u.x * (A.outerR - ov/2);
+    const ay = A.y + u.y * (A.outerR - ov/2);
+    const bx = B.x - u.x * (B.outerR - ov/2);
+    const by = B.y - u.y * (B.outerR - ov/2);
+
+    return { x:(ax+bx)/2, y:(ay+by)/2, u, perp:{x:-u.y, y:u.x}, ov };
+  }
+  function slotCenter(tp, slotIndex){
+    return {
+      x: tp.x + tp.perp.x * (slotIndex * SLOT_SPACING),
+      y: tp.y + tp.perp.y * (slotIndex * SLOT_SPACING)
+    };
+  }
+
+  function findBondingPairForSlot(A,B, tp, slotIndex){
+    const s = slotCenter(tp, slotIndex);
+    const candA = unpairedElectrons(A.id);
+    const candB = unpairedElectrons(B.id);
+    if(!candA.length || !candB.length) return null;
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for(const eA of candA){
+      const dAS = dist(eA.x,eA.y,s.x,s.y);
+      if(dAS > SLOT_CLAIM_RADIUS) continue;
+
+      for(const eB of candB){
+        const dBS = dist(eB.x,eB.y,s.x,s.y);
+        if(dBS > SLOT_CLAIM_RADIUS) continue;
+
+        const dAB = dist(eA.x,eA.y,eB.x,eB.y);
+        if(dAB > ELECTRON_BOND_DIST) continue;
+
+        const score = dAB + 0.35*(dAS + dBS);
+        if(score < bestScore){
+          bestScore = score;
+          best = { eA, eB, slot: slotIndex, slotX:s.x, slotY:s.y };
+        }
+      }
+    }
+    return best;
+  }
+
+  // Only create a bond when a shared pair actually forms
+  function tryFormBondAtSlots(A,B){
+    const d = dist(A.x,A.y,B.x,B.y) || 1;
+    const lo = Math.min(A.id,B.id), hi = Math.max(A.id,B.id);
+    const existing = getBond(lo,hi);
+
+    const baseTarget = (A.outerR + B.outerR);
+    if(!existing && d > baseTarget + ATTACH_MARGIN) return;
+
+    const existingPairs = existing ? existing.pairs : [];
+    if(existingPairs.length >= 3) return;
+
+    const tp = touchPointFor(A,B);
+
+    const slotOccupied = (slotIndex) => existingPairs.some(p => p.slot === slotIndex);
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for(const slotIndex of SLOT_INDICES){
+      if(slotOccupied(slotIndex)) continue;
+
+      const pair = findBondingPairForSlot(A,B, tp, slotIndex);
+      if(!pair) continue;
+
+      const dAB = dist(pair.eA.x,pair.eA.y,pair.eB.x,pair.eB.y);
+      const dAS = dist(pair.eA.x,pair.eA.y,pair.slotX,pair.slotY);
+      const dBS = dist(pair.eB.x,pair.eB.y,pair.slotX,pair.slotY);
+      const score = dAB + 0.35*(dAS + dBS);
+
+      if(score < bestScore){
+        bestScore = score;
+        best = pair;
+      }
+    }
+
+    if(!best) return;
+
+    let b = existing;
+    if(!b){
+      b = { lo, hi, pairs: [] };
+      bonds.push(b);
+    }
+
+    best.eA.bond = {lo,hi};
+    best.eB.bond = {lo,hi};
+    best.eA.consumed = true;
+    best.eB.consumed = true;
+    best.eA.isDragging = false;
+    best.eB.isDragging = false;
+
+    b.pairs.push({ a: best.eA.id, b: best.eB.id, slot: best.slot });
+  }
+
+  function enforceBondConstraints(){
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+
+    // never constrain atoms for "bonds" that have no shared pairs
+    bonds = bonds.filter(b => b.pairs && b.pairs.length > 0);
+
+    for(const b of bonds){
+      const A = getAtomById(b.lo);
+      const B = getAtomById(b.hi);
+      if(!A || !B) continue;
+
+      const d = dist(A.x,A.y,B.x,B.y) || 1;
+      const order = clamp(b.pairs.length, 1, 3);
+      const ov = overlapForOrder(order);
+      const target = (A.outerR + B.outerR) - ov;
+
+      const u = unit(A.x,A.y,B.x,B.y);
+      const err = d - target;
+
+      const ADragged = (drag && drag.type==='atom' && drag.id===A.id);
+      const BDragged = (drag && drag.type==='atom' && drag.id===B.id);
+
+      if(ADragged && BDragged) continue;
+
+      if(ADragged && !BDragged){
+        B.x -= u.x * err;
+        B.y -= u.y * err;
+      } else if(BDragged && !ADragged){
+        A.x += u.x * err;
+        A.y += u.y * err;
+      } else {
+        const k = 0.5;
+        A.x += u.x * err * k;
+        A.y += u.y * err * k;
+        B.x -= u.x * err * k;
+        B.y -= u.y * err * k;
+      }
+
+      const padA = A.outerR + 8;
+      const padB = B.outerR + 8;
+      A.x = clamp(A.x, padA, w-padA); A.y = clamp(A.y, padA, h-padA);
+      B.x = clamp(B.x, padB, w-padB); B.y = clamp(B.y, padB, h-padB);
+    }
+  }
+
+  // ----- Drawing -----
+  function clear(){
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+    ctx.clearRect(0,0,w,h);
+  }
+
+  function drawAtom(atom){
+    ctx.strokeStyle = cssVar('--shell', '#9aa6b2');
+    ctx.lineWidth = 1.2;
+    const firstShell = showInnerElectrons ? 0 : Math.max(0, atom.shells.length - 1);
+    for(let i=firstShell;i<atom.shells.length;i++){
+      const r = shellRadius(atom, i);
+      ctx.beginPath();
+      ctx.arc(atom.x, atom.y, r, 0, Math.PI*2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = atom.id === selectedAtomId ? '#1f6feb' : '#2b2b2b';
+    ctx.lineWidth = atom.id === selectedAtomId ? 2.6 : 1.6;
+    ctx.beginPath();
+    ctx.arc(atom.x, atom.y, atom.nucleusR, 0, Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#111';
+    ctx.font = '600 18px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(atom.sym, atom.x, atom.y);
+  }
+
+  function drawElectronGlyph(x, y, style, radius=4.8){
+    if(style === 'cross'){
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x - radius, y - radius);
+      ctx.lineTo(x + radius, y + radius);
+      ctx.moveTo(x + radius, y - radius);
+      ctx.lineTo(x - radius, y + radius);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  function drawInnerElectrons(atom){
+    if(!showInnerElectrons) return;
+    if(atom.shells.length <= 1) return;
+
+    for(let shellIndex=0; shellIndex<atom.shells.length-1; shellIndex++){
+      const count = atom.shells[shellIndex];
+      if(!count) continue;
+      const r = shellRadius(atom, shellIndex);
+
+      // Show a full second shell as four pairs at top/right/bottom/left,
+      // matching the GCSE-style layout used for the outer shell.
+      if(count === 8){
+        const pairOffset = 6.2;
+        const positions = [
+          // top pair: side by side
+          { x: atom.x - pairOffset, y: atom.y - r },
+          { x: atom.x + pairOffset, y: atom.y - r },
+          // right pair: one above, one below
+          { x: atom.x + r, y: atom.y - pairOffset },
+          { x: atom.x + r, y: atom.y + pairOffset },
+          // bottom pair: side by side
+          { x: atom.x - pairOffset, y: atom.y + r },
+          { x: atom.x + pairOffset, y: atom.y + r },
+          // left pair: one above, one below
+          { x: atom.x - r, y: atom.y - pairOffset },
+          { x: atom.x - r, y: atom.y + pairOffset }
+        ];
+
+        for(const p of positions){
+          drawElectronGlyph(p.x, p.y, atom.electronStyle, 3.4);
+        }
+        continue;
+      }
+
+      for(let k=0; k<count; k++){
+        const ang = (k / count) * Math.PI * 2;
+        const x = atom.x + Math.cos(ang) * r;
+        const y = atom.y + Math.sin(ang) * r;
+        drawElectronGlyph(x, y, atom.electronStyle, 3.4);
+      }
+    }
+  }
+
+  function drawOuterElectrons(){
+    const r = 4.8;
+    for(const e of electrons){
+      if(e.consumed) continue;
+
+      const atom = getAtomById(e.ownerAtomId);
+      const style = atom ? atom.electronStyle : 'dot';
+      drawElectronGlyph(e.x, e.y, style, r);
+
+      if(isElectronUnpaired(e)){
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, 8.2, 0, Math.PI*2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawBondSlots(){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+    ctx.lineWidth = 1;
+
+    for(let i=0;i<atoms.length;i++){
+      for(let j=i+1;j<atoms.length;j++){
+        const A = atoms[i], B = atoms[j];
+        const d = dist(A.x,A.y,B.x,B.y) || 1;
+        const baseTarget = A.outerR + B.outerR;
+
+        const lo = Math.min(A.id,B.id), hi = Math.max(A.id,B.id);
+        const b = getBond(lo,hi);
+
+        if(!b && d > baseTarget + ATTACH_MARGIN) continue;
+
+        const tp = touchPointFor(A,B);
+
+        for(const si of SLOT_INDICES){
+          const s = slotCenter(tp, si);
+          if(b && b.pairs.some(p => p.slot === si)) continue;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 7.5, 0, Math.PI*2);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function pairOffsetsForAngle(angle, separation){
+    const deg = (angle * 180 / Math.PI + 360) % 360;
+
+    // Left/right side of the atom -> pair stacked vertically
+    if(deg <= 45 || deg >= 315 || (deg >= 135 && deg <= 225)){
+      return [
+        { x: 0, y: -separation },
+        { x: 0, y:  separation }
+      ];
+    }
+
+    // Top/bottom of the atom -> pair side by side
+    return [
+      { x: -separation, y: 0 },
+      { x:  separation, y: 0 }
+    ];
+  }
+
+  function drawSharedPairs(){
+    const dotR = 4.8;
+    const pairSep = 10;
+    const halfSep = pairSep / 2;
+
+    for(const b of bonds){
+      const A = getAtomById(b.lo);
+      const B = getAtomById(b.hi);
+      if(!A || !B) continue;
+
+      const tp = touchPointFor(A,B);
+
+      for(const pair of b.pairs){
+        const s = slotCenter(tp, pair.slot);
+
+        const angleA = Math.atan2(s.y - A.y, s.x - A.x);
+        const angleB = Math.atan2(s.y - B.y, s.x - B.x);
+        const offA = pairOffsetsForAngle(angleA, halfSep)[0];
+        const offB = pairOffsetsForAngle(angleB, halfSep)[1];
+
+        drawElectronGlyph(s.x + offA.x, s.y + offA.y, A.electronStyle, dotR);
+        drawElectronGlyph(s.x + offB.x, s.y + offB.y, B.electronStyle, dotR);
+      }
+    }
+  }
+
+  function draw(){
+    clear();
+    for(const a of atoms) drawAtom(a);
+    for(const a of atoms) drawInnerElectrons(a);
+    drawBondSlots();
+    drawOuterElectrons();
+    drawSharedPairs();
+  }
+
+  // ----- Interaction -----
+  let drag = null;
+  let clickCandidate = null;
+
+  function pointerPos(evt){
+    const rect = canvas.getBoundingClientRect();
+    return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+  }
+
+  function hitTestElectron(mx,my){
+    for(let i=electrons.length-1;i>=0;i--){
+      const e = electrons[i];
+      if(e.consumed) continue;
+      if(dist(mx,my,e.x,e.y) <= 10) return e;
+    }
+    return null;
+  }
+
+  function hitTestAtomNucleus(mx,my){
+    for(let i=atoms.length-1;i>=0;i--){
+      const a = atoms[i];
+      if(dist(mx,my,a.x,a.y) <= a.nucleusR) return a;
+    }
+    return null;
+  }
+
+  function hitTestAtomOuter(mx,my){
+    for(let i=atoms.length-1;i>=0;i--){
+      const a = atoms[i];
+      if(dist(mx,my,a.x,a.y) <= a.outerR) return a;
+    }
+    return null;
+  }
+
+  canvas.addEventListener('pointerdown', (evt) => {
+    canvas.setPointerCapture(evt.pointerId);
+    const {x:mx,y:my} = pointerPos(evt);
+
+    const e = hitTestElectron(mx,my);
+    if(e){
+      selectAtom(e.ownerAtomId);
+      if(!isElectronUnpaired(e)) return;
+      e.isDragging = true;
+      drag = {type:'electron', id:e.id, dx:e.x-mx, dy:e.y-my};
+      clickCandidate = null;
+      return;
+    }
+
+    const nuc = hitTestAtomNucleus(mx,my);
+    if(nuc){
+      selectAtom(nuc.id);
+      clickCandidate = { atomId:nuc.id, x0:mx, y0:my };
+      drag = null;
+      return;
+    }
+
+    const a = hitTestAtomOuter(mx,my);
+    if(a){
+      selectAtom(a.id);
+      drag = {type:'atom', id:a.id, dx:a.x-mx, dy:a.y-my};
+      clickCandidate = null;
+      return;
+    }
+  });
+
+  canvas.addEventListener('pointermove', (evt) => {
+    const {x:mx,y:my} = pointerPos(evt);
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+
+    if(clickCandidate){
+      const moved = dist(mx,my,clickCandidate.x0,clickCandidate.y0);
+      if(moved > 6){
+        const a = getAtomById(clickCandidate.atomId);
+        if(a){
+          drag = {type:'atom', id:a.id, dx:a.x-mx, dy:a.y-my};
+        }
+        clickCandidate = null;
+      }
+    }
+
+    if(!drag) return;
+
+    if(drag.type === 'atom'){
+      const a = getAtomById(drag.id);
+      if(!a) return;
+      const pad = a.outerR + 8;
+      a.x = clamp(mx + drag.dx, pad, w-pad);
+      a.y = clamp(my + drag.dy, pad, h-pad);
+    } else {
+      const e = getElectronById(drag.id);
+      if(!e) return;
+      e.x = clamp(mx + drag.dx, 20, w-20);
+      e.y = clamp(my + drag.dy, 20, h-20);
+    }
+  });
+
+  canvas.addEventListener('pointerup', () => {
+    if(drag && drag.type === 'electron'){
+      const e = getElectronById(drag.id);
+      if(e) e.isDragging = false;
+    }
+    drag = null;
+
+    if(clickCandidate){
+      const a = getAtomById(clickCandidate.atomId);
+      if(a) rotateAtomCW(a);
+      clickCandidate = null;
+    }
+  });
+
+  // ----- Tick -----
+  function tick(){
+    enforceBondConstraints();
+    layoutElectrons();
+
+    for(let i=0;i<atoms.length;i++){
+      for(let j=i+1;j<atoms.length;j++){
+        tryFormBondAtSlots(atoms[i], atoms[j]);
+      }
+    }
+
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  // ----- Right-hand tile UI -----
+  let selectedSym = null;
+
+  function renderAtomTiles(){
+    atomGrid.innerHTML = "";
+
+    for(const el of ELEMENT_TILES){
+      const t = document.createElement("div");
+      t.className = "tile";
+      t.innerHTML = `
+        <div class="val">${el.valence} valence</div>
+        <div class="sym">${el.sym}</div>
+        <div class="name">${el.name}</div>
+        <div class="Z">${el.Z}</div>
+      `;
+
+      if(selectedSym === el.sym) t.classList.add("selected");
+
+      t.addEventListener("click", () => {
+        selectedSym = el.sym;
+        renderAtomTiles();
+        const p = nextSpawnPosFor(el.sym);
+        spawnAtom(el.sym, p.x, p.y);
+      });
+
+      atomGrid.appendChild(t);
+    }
+  }
+
+  // ----- Other UI -----
+  document.getElementById('reset').addEventListener('click', reset);
+
+  toggleInnerBtn.addEventListener('click', () => {
+    showInnerElectrons = !showInnerElectrons;
+    toggleInnerBtn.textContent = showInnerElectrons ? 'Hide inner electrons' : 'Show inner electrons';
+  });
+
+  swapStyleBtn.addEventListener('click', () => {
+    const atom = getAtomById(selectedAtomId);
+    if(!atom) return;
+    atom.electronStyle = atom.electronStyle === 'cross' ? 'dot' : 'cross';
+    updateSwapStyleButton();
+  });
+
+  canvas.addEventListener('contextmenu', (evt) => {
+    evt.preventDefault();
+    const {x:mx,y:my} = pointerPos(evt);
+    const atom = hitTestAtomOuter(mx,my) || hitTestAtomNucleus(mx,my);
+    if(!atom) return;
+    selectAtom(atom.id);
+    atom.electronStyle = atom.electronStyle === 'cross' ? 'dot' : 'cross';
+    updateSwapStyleButton();
+  });
+
+  // ----- Init -----
+  resize();
+  renderAtomTiles();
+  reset();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

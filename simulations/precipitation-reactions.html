@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Precipitation Reaction</title>
+  <style>
+    :root{
+      --bg:#e9eef3;
+      --panel:#ffffff;
+      --ink:#111;
+      --water:#c9f4f7;
+      --btn:#f2f2f2;
+      --btnHover:#e6e6e6;
+    }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--ink);
+    }
+    .wrap{ max-width:1100px; margin:16px auto; padding:0 12px; }
+    h1{ margin:0 0 10px 2px; font-size:22px; font-weight:700; }
+    .stage{
+      background:var(--panel);
+      border-radius:8px;
+      padding:12px;
+      box-shadow:0 2px 10px rgba(0,0,0,.08);
+    }
+    canvas{
+      width:100%;
+      height:auto;
+      display:block;
+      border-radius:6px;
+      background:var(--water);
+      touch-action: none; /* important for iPad dragging */
+    }
+    .controls{
+      margin-top:12px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      align-items:center;
+    }
+    .controls .block{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      align-items:center;
+    }
+    button{
+      border:1px solid #cfcfcf;
+      background:var(--btn);
+      padding:6px 10px;
+      border-radius:4px;
+      cursor:pointer;
+      font-size:14px;
+    }
+    button:hover{ background:var(--btnHover); }
+    .sep{ width:1px; height:26px; background:#d5d5d5; margin:0 2px; }
+    label{ font-size:14px; user-select:none; }
+    .note{
+      margin-top:10px;
+      font-size:13px;
+      color:#333;
+      line-height:1.35;
+    }
+    .note code{ background:#f6f6f6; padding:2px 4px; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Precipitation Reaction</h1>
+
+    <div class="stage">
+      <canvas id="c" width="1000" height="520"></canvas>
+
+      <div class="controls">
+        <div class="block" id="chemButtons"></div>
+        <div class="sep"></div>
+        <div class="block">
+          <button id="resetBtn">Reset</button>
+          <button id="pauseBtn">Pause</button>
+          <label style="margin-left:6px;">
+            <input id="showTrails" type="checkbox" /> Trails
+          </label>
+          <label style="margin-left:6px;">
+            <input id="useAttraction" type="checkbox" checked /> Metal attracts OH⁻
+          </label>
+          <label style="margin-left:6px;">
+            <input id="hideSpectators" type="checkbox" /> Hide spectator ions
+          </label>
+        </div>
+      </div>
+
+      <div class="note">
+        Drag ions with your finger/mouse to move them.
+        Aluminium hydroxide dissolves in excess OH⁻ to form <code>Al(OH)₄⁻</code>.
+        <br/>
+        Precipitates:
+        <code>BaSO₄</code> (white),
+        <code>Cu(OH)₂</code> (blue),
+        <code>Fe(OH)₂</code> (green/grey),
+        <code>Fe(OH)₃</code> (orange/brown),
+        <code>Ca(OH)₂</code> (white),
+        <code>Mg(OH)₂</code> (white),
+        <code>Al(OH)₃</code> (white; dissolves in excess OH⁻),
+        <code>AgCl</code> (white),
+        <code>AgBr</code> (cream),
+        <code>AgI</code> (yellow).
+        <br/>
+        “Hide spectator ions” is now dynamic: an ion is only hidden if it has no possible reaction given the other ions currently present.
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  const tank = {
+    x: 30, y: 30,
+    w: canvas.width - 60,
+    h: canvas.height - 90,
+    wall: 16
+  };
+
+  // ---------- Unicode helpers ----------
+  const subMap = { '0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉' };
+  const supMap = { '+':'⁺','-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹' };
+
+  function toSubscripts(s){ return s.replace(/\d/g, d => subMap[d] ?? d); }
+  function chargeToSuperscript(charge){
+    if(!charge) return '';
+    return charge.split('').map(ch => supMap[ch] ?? ch).join('');
+  }
+  function prettyIon(label, charge){
+    return `${toSubscripts(label)}${chargeToSuperscript(charge)}`;
+  }
+
+  // ---------- Particles ----------
+  const ions = [];
+  const precipitates = [];
+
+  const rand = (a,b) => a + Math.random()*(b-a);
+
+  function spawnIon(speciesKey, x=null, y=null){
+    const r = 26;
+    ions.push({
+      type:"ion",
+      speciesKey,
+      x: x ?? rand(tank.x + tank.wall + r, tank.x + tank.w - tank.wall - r),
+      y: y ?? rand(tank.y + tank.wall + r, tank.y + tank.h - tank.wall - r),
+      vx: rand(-1.2, 1.2),
+      vy: rand(-1.2, 1.2),
+      r,
+      ohHeld: 0
+    });
+  }
+
+  function spawnPrecipitate(pptKey, x, y){
+    const ppt = PRECIPITATES[pptKey];
+    precipitates.push({
+      type:"ppt",
+      pptKey,
+      x, y,
+      vx: rand(-0.25, 0.25),
+      vy: rand(0.2, 0.6),
+      r: 30,
+      colour: ppt.colour,
+      label: ppt.label
+    });
+  }
+
+  // ---------- Chemistry definitions ----------
+  const ION_SPECIES = {
+    // Common
+    "Na+":    { label:"Na",  charge:"+",  ring:"#8aa3ff" },
+    "K+":     { label:"K",   charge:"+",  ring:"#8aa3ff" },
+    "Cl-":    { label:"Cl",  charge:"-",  ring:"#8aa3ff" },
+    "Br-":    { label:"Br",  charge:"-",  ring:"#8aa3ff" },
+    "I-":     { label:"I",   charge:"-",  ring:"#8aa3ff" },
+    "NO3-":   { label:"NO3", charge:"-",  ring:"#8aa3ff" },
+    "SO4_2-": { label:"SO4", charge:"2-", ring:"#8aa3ff" },
+    "OH-":    { label:"OH",  charge:"-",  ring:"#8aa3ff" },
+
+    // Metals
+    "Ba2+":   { label:"Ba",  charge:"2+", ring:"#ff9b9b" },
+    "Fe2+":   { label:"Fe",  charge:"2+", ring:"#ff9b9b" },
+    "Fe3+":   { label:"Fe",  charge:"3+", ring:"#ff9b9b" },
+    "Cu2+":   { label:"Cu",  charge:"2+", ring:"#ff9b9b" },
+    "Ca2+":   { label:"Ca",  charge:"2+", ring:"#ff9b9b" },
+    "Mg2+":   { label:"Mg",  charge:"2+", ring:"#ff9b9b" },
+    "Al3+":   { label:"Al",  charge:"3+", ring:"#ff9b9b" },
+    "Ag+":    { label:"Ag",  charge:"+",  ring:"#ff9b9b" },
+
+    // soluble complex in excess OH-
+    "Al(OH)4-": { label:"Al(OH)4", charge:"-", ring:"#7a63ff" }
+  };
+
+  // Charge lookup (numeric) for electrostatics
+  function chargeValue(speciesKey){
+    const sp = ION_SPECIES[speciesKey];
+    if(!sp || !sp.charge) return 0;
+    const c = sp.charge.trim();
+    if(c === "+") return 1;
+    if(c === "-") return -1;
+    const m = c.match(/^(\d+)\s*([+-])$/);
+    if(!m) return 0;
+    const mag = parseInt(m[1], 10);
+    const sign = m[2] === "+" ? 1 : -1;
+    return mag * sign;
+  }
+
+  // Each button press adds ONE formula unit's worth of ions
+  const SALTS = {
+    "BaCl2":     { ions: ["Ba2+","Cl-","Cl-"] },
+    "Na2SO4":    { ions: ["Na+","Na+","SO4_2-"] },
+    "NaOH":      { ions: ["Na+","OH-"] },
+
+    "CuSO4":     { ions: ["Cu2+","SO4_2-"] },
+
+    "CaCl2":     { ions: ["Ca2+","Cl-","Cl-"] },
+    "MgCl2":     { ions: ["Mg2+","Cl-","Cl-"] },
+
+    "FeSO4":     { ions: ["Fe2+","SO4_2-"] },
+    "Fe2(SO4)3": { ions: ["Fe3+","Fe3+","SO4_2-","SO4_2-","SO4_2-"] },
+
+    "AlCl3":     { ions: ["Al3+","Cl-","Cl-","Cl-"] },
+
+    "AgNO3":     { ions: ["Ag+","NO3-"] },
+    "KCl":       { ions: ["K+","Cl-"] },
+    "KBr":       { ions: ["K+","Br-"] },
+    "KI":        { ions: ["K+","I-"] }
+  };
+
+  const PRECIPITATES = {
+    "BaSO4":    { label:"BaSO4",   colour:"#ffffff" },
+    "Cu(OH)2":  { label:"Cu(OH)2", colour:"#2f6bff" },
+    "Fe(OH)2":  { label:"Fe(OH)2", colour:"#9db7a2" },
+    "Fe(OH)3":  { label:"Fe(OH)3", colour:"#d68a3a" },
+    "Ca(OH)2":  { label:"Ca(OH)2", colour:"#ffffff" },
+    "Mg(OH)2":  { label:"Mg(OH)2", colour:"#ffffff" },
+    "Al(OH)3":  { label:"Al(OH)3", colour:"#ffffff" },
+
+    "AgCl":     { label:"AgCl",    colour:"#ffffff" },
+    "AgBr":     { label:"AgBr",    colour:"#f1e2b8" }, /* cream */
+    "AgI":      { label:"AgI",     colour:"#ffd84a" }  /* yellow */
+  };
+
+  const NEEDS_OH = new Map([
+    ["Cu2+", { need:2, ppt:"Cu(OH)2" }],
+    ["Fe2+", { need:2, ppt:"Fe(OH)2" }],
+    ["Fe3+", { need:3, ppt:"Fe(OH)3" }],
+    ["Ca2+", { need:2, ppt:"Ca(OH)2" }],
+    ["Mg2+", { need:2, ppt:"Mg(OH)2" }],
+    ["Al3+", { need:3, ppt:"Al(OH)3" }]
+  ]);
+
+  // ---------- UI: create chemical buttons ----------
+  const chemButtons = document.getElementById('chemButtons');
+  const btnOrder = [
+    "BaCl2","Na2SO4","NaOH","CuSO4","CaCl2","MgCl2","FeSO4","Fe2(SO4)3","AlCl3",
+    "AgNO3","KCl","KBr","KI"
+  ];
+
+  for(const salt of btnOrder){
+    const b = document.createElement('button');
+    b.textContent = salt;
+    b.addEventListener('click', () => addSalt(salt));
+    chemButtons.appendChild(b);
+  }
+
+  function addSalt(saltKey){
+    const def = SALTS[saltKey];
+    if(!def) return;
+    for(const ionKey of def.ions) spawnIon(ionKey);
+  }
+
+  // ---------- Controls ----------
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    ions.length = 0;
+    precipitates.length = 0;
+  });
+
+  let paused = false;
+  const pauseBtn = document.getElementById('pauseBtn');
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "Resume" : "Pause";
+  });
+
+  // ---------- Physics helpers ----------
+  function bounceInTank(p){
+    const left   = tank.x + tank.wall + p.r;
+    const right  = tank.x + tank.w - tank.wall - p.r;
+    const top    = tank.y + tank.wall + p.r;
+    const bottom = tank.y + tank.h - tank.wall - p.r;
+
+    if(p.x < left){ p.x = left; p.vx *= -1; }
+    if(p.x > right){ p.x = right; p.vx *= -1; }
+    if(p.y < top){ p.y = top; p.vy *= -1; }
+    if(p.y > bottom){
+      p.y = bottom;
+      if(p.type === "ion") p.vy *= -1;
+      else { p.vy = 0; p.vx *= 0.6; }
+    }
+  }
+
+  function dist2(ax,ay,bx,by){
+    const dx = ax-bx, dy = ay-by;
+    return dx*dx + dy*dy;
+  }
+
+  function isColliding(a,b){
+    const r = a.r + b.r - 10;
+    return dist2(a.x,a.y,b.x,b.y) <= r*r;
+  }
+
+  function removeIonAtIndex(idx){
+    ions[idx] = ions[ions.length - 1];
+    ions.pop();
+  }
+
+  // ---------- Drag any ion (mouse + touch) ----------
+  let dragging = false;
+  let dragPointerId = null;
+  let dragged = null;
+  let dragOffX = 0;
+  let dragOffY = 0;
+
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  function clampToTank(p){
+    const left   = tank.x + tank.wall + p.r;
+    const right  = tank.x + tank.w - tank.wall - p.r;
+    const top    = tank.y + tank.wall + p.r;
+    const bottom = tank.y + tank.h - tank.wall - p.r;
+    p.x = clamp(p.x, left, right);
+    p.y = clamp(p.y, top, bottom);
+  }
+
+  function getCanvasPos(e){
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / rect.width;
+    const sy = canvas.height / rect.height;
+    return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
+  }
+
+  function hitTestIon(x, y){
+    for(let i = ions.length - 1; i >= 0; i--){
+      const p = ions[i];
+      const dx = x - p.x;
+      const dy = y - p.y;
+      if(dx*dx + dy*dy <= p.r*p.r) return p;
+    }
+    return null;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pos = getCanvasPos(e);
+    const target = hitTestIon(pos.x, pos.y);
+    if(!target) return;
+
+    dragging = true;
+    dragPointerId = e.pointerId;
+    dragged = target;
+
+    dragOffX = dragged.x - pos.x;
+    dragOffY = dragged.y - pos.y;
+
+    canvas.setPointerCapture(e.pointerId);
+
+    dragged.vx = 0;
+    dragged.vy = 0;
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if(!dragging || !dragged) return;
+    if(e.pointerId !== dragPointerId) return;
+
+    const pos = getCanvasPos(e);
+    dragged.x = pos.x + dragOffX;
+    dragged.y = pos.y + dragOffY;
+    clampToTank(dragged);
+
+    dragged.vx = 0;
+    dragged.vy = 0;
+  });
+
+  function endDrag(e){
+    if(e.pointerId !== dragPointerId) return;
+    dragging = false;
+    dragPointerId = null;
+    dragged = null;
+  }
+
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // ---------- Attraction: metals pull toward OH- ----------
+  function applyAttraction(){
+    if(!document.getElementById('useAttraction').checked) return;
+
+    const range = 220;
+    const range2 = range * range;
+    const k = 70.0;
+    const soft = 18.0;
+    const maxAccel = 0.22;
+    const recipFactor = 0.35;
+
+    const ohList = [];
+    for(const p of ions){
+      if(p.speciesKey === "OH-") ohList.push(p);
+    }
+    if(ohList.length === 0) return;
+
+    for(const m of ions){
+      const req = NEEDS_OH.get(m.speciesKey);
+      if(!req) continue;
+
+      const qm = chargeValue(m.speciesKey);
+      if(qm <= 0) continue;
+
+      let axSum = 0;
+      let aySum = 0;
+
+      for(const o of ohList){
+        const qo = chargeValue(o.speciesKey);
+        if(qo === 0) continue;
+
+        const dx = o.x - m.x;
+        const dy = o.y - m.y;
+        const d2 = dx*dx + dy*dy;
+        if(d2 > range2) continue;
+
+        const d = Math.sqrt(d2) + 1e-6;
+        const denom = (d2 + soft*soft);
+        let mag = k * Math.abs(qm * qo) / denom;
+
+        axSum += (dx / d) * mag;
+        aySum += (dy / d) * mag;
+      }
+
+      const aMag = Math.hypot(axSum, aySum);
+      if(aMag > maxAccel){
+        const s = maxAccel / (aMag + 1e-6);
+        axSum *= s;
+        aySum *= s;
+      }
+
+      if(dragging && m === dragged) continue;
+
+      m.vx += axSum;
+      m.vy += aySum;
+
+      // gentle reciprocal pull to closest OH-
+      let closest = null;
+      let bestD2 = Infinity;
+      for(const o of ohList){
+        const dx = o.x - m.x;
+        const dy = o.y - m.y;
+        const d2 = dx*dx + dy*dy;
+        if(d2 < bestD2 && d2 < range2){
+          bestD2 = d2;
+          closest = o;
+        }
+      }
+      if(closest && !(dragging && closest === dragged)){
+        closest.vx -= axSum * recipFactor;
+        closest.vy -= aySum * recipFactor;
+      }
+    }
+  }
+
+  // ---------- Amphoteric dissolution: Al(OH)3 + OH- -> Al(OH)4- ----------
+  function findNearbyIonIndex(key, x, y, radius){
+    const r2 = radius * radius;
+    for(let i = ions.length - 1; i >= 0; i--){
+      const p = ions[i];
+      if(!p || p.speciesKey !== key) continue;
+      if(dist2(x,y,p.x,p.y) <= r2) return i;
+    }
+    return -1;
+  }
+
+  function countFreeIon(key){
+    let n = 0;
+    for(const p of ions) if(p.speciesKey === key) n++;
+    return n;
+  }
+
+  function tryAlDissolve(){
+    const freeOH = countFreeIon("OH-");
+    if(freeOH < 2) return;
+
+    const captureRadius = 70;
+
+    for(let pi = precipitates.length - 1; pi >= 0; pi--){
+      const P = precipitates[pi];
+      if(!P || P.pptKey !== "Al(OH)3") continue;
+
+      const ohIdx = findNearbyIonIndex("OH-", P.x, P.y, captureRadius);
+      if(ohIdx === -1) continue;
+
+      removeIonAtIndex(ohIdx);
+
+      precipitates[pi] = precipitates[precipitates.length - 1];
+      precipitates.pop();
+
+      spawnIon("Al(OH)4-", P.x, P.y);
+      return;
+    }
+  }
+
+  // ---------- Spectator logic (dynamic, depends on other ions present) ----------
+  // Rule: when “Hide spectator ions” is enabled, we draw only ions that have at least one possible reaction
+  // in the CURRENT mixture, plus key products like Al(OH)4-.
+  //
+  // Reactions considered:
+  // - Ba2+ + SO4_2- -> BaSO4
+  // - Ag+ + (Cl- / Br- / I-) -> AgCl/AgBr/AgI
+  // - Metal (Cu2+, Fe2+, Fe3+, Ca2+, Mg2+, Al3+) + OH- capture -> hydroxide ppt
+  // - Al(OH)3(s) dissolves in excess OH- -> Al(OH)4-
+  //
+  // Always spectator (never reacts in this model): Na+, K+, NO3-
+  function computeDrawableSet(){
+    const present = new Set();
+    let hasBa=false, hasSO4=false, hasAg=false, hasCl=false, hasBr=false, hasI=false, hasOH=false;
+    let hasAnyOHMetal=false;
+    let hasAlOH3Ppt=false;
+
+    for(const p of ions){
+      present.add(p.speciesKey);
+      if(p.speciesKey==="Ba2+") hasBa=true;
+      else if(p.speciesKey==="SO4_2-") hasSO4=true;
+      else if(p.speciesKey==="Ag+") hasAg=true;
+      else if(p.speciesKey==="Cl-") hasCl=true;
+      else if(p.speciesKey==="Br-") hasBr=true;
+      else if(p.speciesKey==="I-") hasI=true;
+      else if(p.speciesKey==="OH-") hasOH=true;
+
+      if(NEEDS_OH.has(p.speciesKey)) hasAnyOHMetal=true;
+    }
+
+    for(const q of precipitates){
+      if(q.pptKey === "Al(OH)3") { hasAlOH3Ppt = true; break; }
+    }
+
+    const drawable = new Set();
+
+    // Always show these if present (they are chemically meaningful in this model)
+    if(present.has("Al(OH)4-")) drawable.add("Al(OH)4-");
+    // (Optional choice: show OH- if it exists, but only when it has a job to do; handled below)
+
+    // BaSO4 condition
+    if(hasBa && hasSO4){
+      drawable.add("Ba2+");
+      drawable.add("SO4_2-");
+    }
+
+    // AgX conditions
+    if(hasAg && (hasCl || hasBr || hasI)){
+      drawable.add("Ag+");
+      if(hasCl) drawable.add("Cl-");
+      if(hasBr) drawable.add("Br-");
+      if(hasI)  drawable.add("I-");
+    }
+
+    // Hydroxide capture conditions
+    if(hasOH && hasAnyOHMetal){
+      drawable.add("OH-");
+      for(const key of present){
+        if(NEEDS_OH.has(key)) drawable.add(key);
+      }
+    }
+
+    // Al(OH)3 dissolution uses OH- too: if solid present and OH- present, show OH-
+    if(hasAlOH3Ppt && hasOH){
+      drawable.add("OH-");
+    }
+
+    // Important: species that never react in this model remain hidden when “hide” is on.
+    // That includes Na+, K+, NO3- unless you choose to force-show them.
+    return drawable;
+  }
+
+  // ---------- Chemistry engine ----------
+  function tryReactions(){
+    // 0) Ag+ + halide -> AgX (one reaction per frame)
+    for(let i=0;i<ions.length;i++){
+      const A = ions[i];
+      if(!A || A.speciesKey !== "Ag+") continue;
+
+      for(let j=0;j<ions.length;j++){
+        if(j === i) continue;
+        const B = ions[j];
+        if(!B) continue;
+
+        let pptKey = null;
+        if(B.speciesKey === "Cl-") pptKey = "AgCl";
+        else if(B.speciesKey === "Br-") pptKey = "AgBr";
+        else if(B.speciesKey === "I-") pptKey = "AgI";
+        else continue;
+
+        const r = A.r + B.r - 8;
+        if(dist2(A.x,A.y,B.x,B.y) <= r*r){
+          const cx = (A.x + B.x) / 2;
+          const cy = (A.y + B.y) / 2;
+
+          const hi = Math.max(i,j);
+          const lo = Math.min(i,j);
+
+          if(dragging && (dragged === ions[hi] || dragged === ions[lo])){
+            dragging = false; dragged = null; dragPointerId = null;
+          }
+
+          removeIonAtIndex(hi);
+          removeIonAtIndex(lo);
+
+          spawnPrecipitate(pptKey, cx, cy);
+          return;
+        }
+      }
+    }
+
+    // 1) Ba2+ + SO4_2- -> BaSO4
+    for(let i=0;i<ions.length;i++){
+      const A = ions[i];
+      if(!A || A.speciesKey !== "Ba2+") continue;
+
+      for(let j=0;j<ions.length;j++){
+        if(j === i) continue;
+        const B = ions[j];
+        if(!B || B.speciesKey !== "SO4_2-") continue;
+
+        const r = A.r + B.r - 8;
+        if(dist2(A.x,A.y,B.x,B.y) <= r*r){
+          const cx = (A.x + B.x) / 2;
+          const cy = (A.y + B.y) / 2;
+
+          const hi = Math.max(i,j);
+          const lo = Math.min(i,j);
+
+          if(dragging && (dragged === ions[hi] || dragged === ions[lo])){
+            dragging = false; dragged = null; dragPointerId = null;
+          }
+
+          removeIonAtIndex(hi);
+          removeIonAtIndex(lo);
+
+          spawnPrecipitate("BaSO4", cx, cy);
+          return;
+        }
+      }
+    }
+
+    // 2) Metal + OH carry model
+    for(let mi = ions.length - 1; mi >= 0; mi--){
+      const M = ions[mi];
+      if(!M) continue;
+
+      const req = NEEDS_OH.get(M.speciesKey);
+      if(!req) continue;
+
+      let ohIndex = -1;
+      for(let oi = ions.length - 1; oi >= 0; oi--){
+        if(oi === mi) continue;
+        const O = ions[oi];
+        if(!O || O.speciesKey !== "OH-") continue;
+        if(isColliding(M, O)){
+          ohIndex = oi;
+          break;
+        }
+      }
+      if(ohIndex === -1) continue;
+
+      removeIonAtIndex(ohIndex);
+      M.ohHeld = (M.ohHeld ?? 0) + 1;
+
+      if(M.ohHeld >= req.need){
+        const cx = M.x, cy = M.y;
+
+        for(let k = ions.length - 1; k >= 0; k--){
+          if(ions[k] === M){
+            if(dragging && dragged === M){
+              dragging = false; dragged = null; dragPointerId = null;
+            }
+            removeIonAtIndex(k);
+            break;
+          }
+        }
+
+        spawnPrecipitate(req.ppt, cx, cy);
+        return;
+      }
+    }
+  }
+
+  // ---------- Drawing ----------
+  function drawTank(){
+    ctx.save();
+    ctx.lineWidth = tank.wall;
+    ctx.strokeStyle = "#6d6d6d";
+    ctx.strokeRect(tank.x, tank.y, tank.w, tank.h);
+    ctx.restore();
+  }
+
+  function drawCarriedOH(parent, idx, total, t){
+    const spOH = ION_SPECIES["OH-"];
+    const label = prettyIon(spOH.label, spOH.charge);
+
+    const childR = 14;
+    const orbit = parent.r + childR - 4;
+
+    const base = (idx / Math.max(1,total)) * Math.PI * 2;
+    const wobble = 0.45 * Math.sin(t * 0.03 + idx * 1.7);
+    const ang = base + wobble;
+
+    const cx = parent.x + Math.cos(ang) * orbit;
+    const cy = parent.y + Math.sin(ang) * orbit;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, childR, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(175, 230, 255, 0.45)";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = spOH.ring;
+    ctx.stroke();
+
+    ctx.fillStyle = "#111";
+    ctx.font = "12px system-ui, Segoe UI, Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, cx, cy);
+    ctx.restore();
+  }
+
+  function drawIon(p, t, drawableSet){
+    // Dynamic spectator hiding:
+    // - if enabled, only draw ions in drawableSet
+    // - always draw the dragged ion so it doesn't "vanish under your finger"
+    const hide = document.getElementById("hideSpectators").checked;
+    if(hide && p !== dragged){
+      if(!drawableSet) return;
+      if(!drawableSet.has(p.speciesKey)) return;
+    }
+
+    const sp = ION_SPECIES[p.speciesKey];
+    if(!sp) return;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(175, 230, 255, 0.35)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = sp.ring;
+    ctx.stroke();
+
+    ctx.fillStyle = "#111";
+    ctx.font = "20px system-ui, Segoe UI, Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(prettyIon(sp.label, sp.charge), p.x, p.y);
+
+    const req = NEEDS_OH.get(p.speciesKey);
+    if(req && p.ohHeld && p.ohHeld > 0){
+      const showCount = Math.min(3, p.ohHeld);
+      for(let k=0;k<showCount;k++){
+        drawCarriedOH(p, k, showCount, t);
+      }
+      if(p.ohHeld > 3){
+        ctx.fillStyle = "#0b3a7a";
+        ctx.font = "12px system-ui, Segoe UI, Arial";
+        ctx.fillText(String(p.ohHeld), p.x, p.y + p.r - 10);
+      }
+    }
+
+    if(dragging && dragged === p){
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPrecip(p){
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = p.colour;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.stroke();
+
+    ctx.fillStyle = "#111";
+    ctx.font = "18px system-ui, Segoe UI, Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(toSubscripts(p.label), p.x, p.y);
+
+    ctx.restore();
+  }
+
+  // ---------- Animation loop ----------
+  let t = 0;
+  function tick(){
+    t++;
+
+    const trails = document.getElementById('showTrails').checked;
+
+    if(!trails){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--water').trim() || "#c9f4f7";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    } else {
+      ctx.fillStyle = "rgba(201, 244, 247, 0.08)";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    }
+
+    drawTank();
+
+    if(!paused){
+      applyAttraction();
+
+      // Move ions
+      for(const p of ions){
+        if(dragging && p === dragged){
+          p.vx = 0; p.vy = 0;
+          clampToTank(p);
+          continue;
+        }
+
+        p.vx += rand(-0.08, 0.08);
+        p.vy += rand(-0.08, 0.08);
+
+        const maxV = 1.8;
+        p.vx = Math.max(-maxV, Math.min(maxV, p.vx));
+        p.vy = Math.max(-maxV, Math.min(maxV, p.vy));
+
+        p.x += p.vx;
+        p.y += p.vy;
+        bounceInTank(p);
+      }
+
+      // Move precipitates (gravity)
+      for(const p of precipitates){
+        p.vy += 0.12;
+        p.vx *= 0.995;
+        p.vy *= 0.995;
+
+        p.x += p.vx;
+        p.y += p.vy;
+
+        p.x += rand(-0.05, 0.05);
+        bounceInTank(p);
+      }
+
+      tryReactions();
+      tryAlDissolve();
+    }
+
+    // Compute drawable set once per frame (only used if “hide spectators” is on)
+    const drawableSet = document.getElementById("hideSpectators").checked ? computeDrawableSet() : null;
+
+    for(const p of ions) drawIon(p, t, drawableSet);
+    for(const p of precipitates) drawPrecip(p);
+
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

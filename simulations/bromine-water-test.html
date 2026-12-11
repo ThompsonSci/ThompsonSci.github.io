@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bromine Water Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 30px 20px;
+      text-align: center;
+      color: #111827;
+    }
+
+    .sim {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .stage {
+      background: #eef1f4;
+      border: 1px solid #d1d5db;
+      border-radius: 24px;
+      padding: 30px 20px 40px;
+      min-height: 420px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tube-area {
+      display: flex;
+      justify-content: center;
+      gap: 120px;
+      align-items: flex-start;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .tube-block {
+      width: 220px;
+      position: relative;
+    }
+
+    .tube-shell {
+      width: 90px;
+      height: 250px;
+      margin: 0 auto;
+      position: relative;
+      transform-origin: bottom center;
+    }
+
+    .tube {
+      position: absolute;
+      left: 0;
+      right: 0;
+      margin: auto;
+      width: 90px;
+      height: 250px;
+      border: 6px solid #8f99a5;
+      border-top: 0;
+      border-radius: 0 0 42px 42px;
+      background: rgba(255,255,255,0.6);
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    .rim {
+      position: absolute;
+      top: -10px;
+      left: -6px;
+      right: -6px;
+      height: 18px;
+      border: 6px solid #8f99a5;
+      border-radius: 50%;
+      background: #f8fafc;
+      z-index: 5;
+      box-sizing: border-box;
+    }
+
+    .base-liquid {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: 4px;
+      height: 120px;
+      background: rgba(235, 235, 225, 0.75);
+      border-radius: 0 0 34px 34px;
+      transition: background 0.6s ease;
+    }
+
+    .base-liquid::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -5px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(235, 235, 225, 0.9);
+    }
+
+    .bromine {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: 124px;
+      height: 0;
+      opacity: 0;
+      background: linear-gradient(90deg, #d86f0d, #ef8c1d, #d86f0d);
+      transition: height 0.45s ease, opacity 0.3s ease, background 0.7s ease;
+      z-index: 3;
+    }
+
+    .bromine::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -5px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef8c1d;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .bromine::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -7px;
+      height: 14px;
+      border-radius: 0 0 50% 50%;
+      background: linear-gradient(90deg, #d86f0d, #ef8c1d, #d86f0d);
+      opacity: 0;
+      transition: opacity 0.2s ease, background 0.7s ease;
+    }
+
+    .bromine.added {
+      height: 34px;
+      opacity: 0.95;
+    }
+
+    .bromine.added::before {
+      opacity: 1;
+    }
+
+    .bromine.added::after {
+      opacity: 1;
+    }
+
+    .bromine.clear {
+      opacity: 0.12;
+      background: rgba(235, 235, 225, 0.3);
+    }
+
+    .bromine.clear::after {
+      background: rgba(235, 235, 225, 0.3);
+    }
+
+    .label {
+      margin-top: 18px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .sub {
+      margin-top: 8px;
+      font-size: 16px;
+      color: #4b5563;
+      line-height: 1.3;
+      min-height: 42px;
+    }
+
+    .result {
+      margin-top: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      min-height: 8px;
+    }
+
+    .result.unchanged {
+      color: #9a4d00;
+    }
+
+    .result.decolourised {
+      color: #166534;
+    }
+
+    .dropper {
+      position: absolute;
+      width: 36px;
+      height: 100px;
+      opacity: 0;
+      transform: translateY(-25px);
+      transition: opacity 0.2s ease, transform 0.3s ease;
+      z-index: 10;
+    }
+
+    .dropper.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .dropper::before {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: 0;
+      width: 26px;
+      height: 36px;
+      background: #4b5563;
+      border-radius: 14px 14px 8px 8px;
+    }
+
+    .dropper::after {
+      content: "";
+      position: absolute;
+      left: 13px;
+      top: 30px;
+      width: 10px;
+      height: 62px;
+      background: linear-gradient(90deg, #a7b0b8, #eef2f5, #9ea8b2);
+      clip-path: polygon(0 0, 100% 0, 63% 100%, 37% 100%);
+    }
+
+    .drop {
+      position: absolute;
+      width: 12px;
+      height: 16px;
+      background: #eb8415;
+      border-radius: 65% 35% 65% 35%;
+      transform: rotate(45deg);
+      opacity: 0;
+      z-index: 11;
+    }
+
+    .drop.fall {
+      animation: dropFall 0.45s ease-in forwards;
+    }
+
+    .magnifier {
+      position: absolute;
+      width: 86px;
+      height: 86px;
+      border: 6px solid #475569;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.45);
+      box-shadow: inset 0 0 0 3px rgba(255,255,255,0.65), 0 3px 10px rgba(0,0,0,0.15);
+      cursor: grab;
+      display: none;
+      z-index: 20;
+      touch-action: none;
+      user-select: none;
+      backdrop-filter: blur(0.5px);
+    }
+
+    .magnifier.visible {
+      display: block;
+    }
+
+    .magnifier:active {
+      cursor: grabbing;
+    }
+
+    .magnifier::after {
+      content: "";
+      position: absolute;
+      width: 50px;
+      height: 12px;
+      background: #475569;
+      border-radius: 8px;
+      right: -28px;
+      bottom: -10px;
+      transform: rotate(42deg);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    }
+
+    .magnifier-caption {
+      position: absolute;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      color: #334155;
+    }
+
+    .zoom-panel {
+      position: absolute;
+      right: 22px;
+      top: 22px;
+      width: 285px;
+      min-height: 170px;
+      padding: 14px;
+      background: rgba(255,255,255,0.96);
+      border: 2px solid #cbd5e1;
+      border-radius: 18px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+      display: none;
+      z-index: 19;
+      text-align: left;
+    }
+
+    .zoom-panel.visible {
+      display: block;
+    }
+    .formula-image {
+      border: 1px solid #d1d5db;
+      border-radius: 14px;
+      background: #f8fafc;
+      min-height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    .formula-image svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .controls {
+      margin-top: 28px;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-size: 18px;
+      font-weight: 700;
+      padding: 14px 28px;
+      border-radius: 16px;
+      border: 2px solid #cbd5e1;
+      background: white;
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: #3b82f6;
+      background: #eef4ff;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .status {
+      display: none;
+      margin-top: 18px;
+      background: white;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 17px;
+      font-weight: 600;
+      max-width: 800px;
+      margin-left: auto;
+      margin-right: auto;
+      min-height: 8px;
+    }
+
+    .shaking {
+      animation: shakeTube 0.11s linear 0s 12;
+    }
+
+    .mixing .base-liquid {
+      animation: liquidMix 0.55s linear 0s 2;
+    }
+
+    .mixing .bromine {
+      animation: bromineMix 0.55s linear 0s 2;
+    }
+
+    @keyframes dropFall {
+      0% {
+        opacity: 1;
+        transform: translateY(0) rotate(45deg);
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(120px) rotate(45deg);
+      }
+    }
+
+    @keyframes shakeTube {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      20% { transform: translateX(-10px) rotate(-4deg); }
+      40% { transform: translateX(8px) rotate(3deg); }
+      60% { transform: translateX(-8px) rotate(-3deg); }
+      80% { transform: translateX(10px) rotate(4deg); }
+    }
+
+    @keyframes liquidMix {
+      50% { background: rgba(230, 130, 35, 0.45); }
+    }
+
+    @keyframes bromineMix {
+      50% {
+        height: 88px;
+        bottom: 44px;
+        opacity: 0.7;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .zoom-panel {
+        position: relative;
+        right: auto;
+        top: auto;
+        width: min(100%, 340px);
+        margin: 18px auto 0;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .tube-area {
+        gap: 50px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sim">
+    <div class="stage" id="stage">
+      <div class="dropper" id="dropperA"></div>
+      <div class="dropper" id="dropperE"></div>
+      <div class="drop" id="dropA"></div>
+      <div class="drop" id="dropE"></div>
+
+      <div class="magnifier" id="magnifier">
+        <div class="magnifier-caption">Magnifier</div>
+      </div>
+
+      <div class="zoom-panel" id="zoomPanel">
+        <div class="formula-image" id="formulaImage"></div>
+      </div>
+
+      <div class="tube-area">
+        <div class="tube-block">
+          <div class="tube-shell" id="shellA">
+            <div class="tube" id="tubeA">
+              <div class="rim"></div>
+              <div class="bromine" id="bromA"></div>
+              <div class="base-liquid"></div>
+            </div>
+          </div>
+          <div class="label">Alkane</div>
+          <div class="sub">saturated<br>hydrocarbon</div>
+          <div class="result" id="resultA"></div>
+        </div>
+
+        <div class="tube-block">
+          <div class="tube-shell" id="shellE">
+            <div class="tube" id="tubeE">
+              <div class="rim"></div>
+              <div class="bromine" id="bromE"></div>
+              <div class="base-liquid"></div>
+            </div>
+          </div>
+          <div class="label">Alkene</div>
+          <div class="sub">contains C=C</div>
+          <div class="result" id="resultE"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="primary" id="addBtn">Add bromine water</button>
+      <button class="primary" id="shakeBtn" disabled>Shake</button>
+      <button id="magnifyBtn">Show magnifying glass</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+
+    <div class="status" id="status">
+
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const shellA = document.getElementById("shellA");
+    const shellE = document.getElementById("shellE");
+    const tubeA = document.getElementById("tubeA");
+    const tubeE = document.getElementById("tubeE");
+    const bromA = document.getElementById("bromA");
+    const bromE = document.getElementById("bromE");
+    const resultA = document.getElementById("resultA");
+    const resultE = document.getElementById("resultE");
+    const addBtn = document.getElementById("addBtn");
+    const shakeBtn = document.getElementById("shakeBtn");
+    const magnifyBtn = document.getElementById("magnifyBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const status = document.getElementById("status");
+    const dropperA = document.getElementById("dropperA");
+    const dropperE = document.getElementById("dropperE");
+    const dropA = document.getElementById("dropA");
+    const dropE = document.getElementById("dropE");
+    const magnifier = document.getElementById("magnifier");
+    const zoomPanel = document.getElementById("zoomPanel");
+    const formulaImage = document.getElementById("formulaImage");
+
+    let timers = [];
+    let alkeneReacted = false;
+    let magnifierVisible = false;
+    let dragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+
+    function etheneMoleculeGroup(x, y) {
+      return `
+        <g transform="translate(${x},${y})">
+          <text x="50" y="38" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">H</text>
+          <text x="98" y="38" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">H</text>
+          <text x="58" y="82" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">H</text>
+          <text x="90" y="82" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">H</text>
+          <text x="62" y="60" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">C</text>
+          <text x="86" y="60" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">C</text>
+          <line x1="61" y1="44" x2="62" y2="52" stroke="#111827" stroke-width="2"/>
+          <line x1="85" y1="44" x2="86" y2="52" stroke="#111827" stroke-width="2"/>
+          <line x1="61" y1="68" x2="58" y2="76" stroke="#111827" stroke-width="2"/>
+          <line x1="87" y1="68" x2="90" y2="76" stroke="#111827" stroke-width="2"/>
+          <line x1="69" y1="55" x2="79" y2="55" stroke="#111827" stroke-width="2.2"/>
+          <line x1="69" y1="61" x2="79" y2="61" stroke="#111827" stroke-width="2.2"/>
+        </g>`;
+    }
+
+    function dibromoMoleculeGroup(x, y) {
+      return `
+        <g transform="translate(${x},${y})">
+          <text x="28" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#7c2d12">Br</text>
+          <text x="120" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="#7c2d12">Br</text>
+          <text x="56" y="34" text-anchor="middle" font-size="15" font-weight="700" fill="#111827">H</text>
+          <text x="92" y="34" text-anchor="middle" font-size="15" font-weight="700" fill="#111827">H</text>
+          <text x="56" y="86" text-anchor="middle" font-size="15" font-weight="700" fill="#111827">H</text>
+          <text x="92" y="86" text-anchor="middle" font-size="15" font-weight="700" fill="#111827">H</text>
+          <text x="56" y="60" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">C</text>
+          <text x="92" y="60" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">C</text>
+          <line x1="36" y1="60" x2="48" y2="60" stroke="#111827" stroke-width="2.2"/>
+          <line x1="100" y1="60" x2="112" y2="60" stroke="#111827" stroke-width="2.2"/>
+          <line x1="56" y1="40" x2="56" y2="52" stroke="#111827" stroke-width="2"/>
+          <line x1="92" y1="40" x2="92" y2="52" stroke="#111827" stroke-width="2"/>
+          <line x1="56" y1="68" x2="56" y2="80" stroke="#111827" stroke-width="2"/>
+          <line x1="92" y1="68" x2="92" y2="80" stroke="#111827" stroke-width="2"/>
+          <line x1="64" y1="60" x2="84" y2="60" stroke="#111827" stroke-width="2.2"/>
+        </g>`;
+    }
+
+    function etheneSVG() {
+      return `
+        <svg viewBox="0 0 260 170" xmlns="http://www.w3.org/2000/svg" aria-label="Ethene space-filling diagram with visible double bond">
+          <rect x="0" y="0" width="260" height="170" rx="12" fill="#f8fafc"/>
+          <!-- hydrogens behind -->
+          <g>
+            <circle cx="84" cy="55" r="18" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <circle cx="84" cy="115" r="18" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <circle cx="176" cy="55" r="18" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <circle cx="176" cy="115" r="18" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <text x="84" y="61" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">H</text>
+            <text x="84" y="121" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">H</text>
+            <text x="176" y="61" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">H</text>
+            <text x="176" y="121" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">H</text>
+          </g>
+          <!-- double bond behind carbons -->
+          <g stroke="#6b7280" stroke-linecap="round">
+            <line x1="118" y1="79" x2="142" y2="79" stroke-width="3"/>
+            <line x1="118" y1="91" x2="142" y2="91" stroke-width="3"/>
+          </g>
+          <!-- carbons in front -->
+          <g>
+            <circle cx="104" cy="85" r="24" fill="#111827"/>
+            <circle cx="156" cy="85" r="24" fill="#111827"/>
+            <text x="104" y="92" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">C</text>
+            <text x="156" y="92" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">C</text>
+          </g>
+        </svg>`;
+    }
+
+    function dibromoSVG() {
+      return `
+        <svg viewBox="0 0 260 170" xmlns="http://www.w3.org/2000/svg" aria-label="1,2-dibromoethane space-filling diagram">
+          <rect x="0" y="0" width="260" height="170" rx="12" fill="#f8fafc"/>
+          <!-- hydrogens behind, overlapping the carbon atoms slightly -->
+          <g>
+            <circle cx="104" cy="52" r="16" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <circle cx="104" cy="118" r="16" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <circle cx="156" cy="52" r="16" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <circle cx="156" cy="118" r="16" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+            <text x="104" y="57" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">H</text>
+            <text x="104" y="123" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">H</text>
+            <text x="156" y="57" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">H</text>
+            <text x="156" y="123" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">H</text>
+          </g>
+          <!-- bromines behind, overlapping the carbon atoms slightly -->
+          <g>
+            <circle cx="65" cy="85" r="24" fill="#f59e0b" stroke="#111827" stroke-width="2.5"/>
+            <circle cx="195" cy="85" r="24" fill="#f59e0b" stroke="#111827" stroke-width="2.5"/>
+            <text x="65" y="91" text-anchor="middle" font-size="15" font-weight="700" fill="#111827">Br</text>
+            <text x="195" y="91" text-anchor="middle" font-size="15" font-weight="700" fill="#111827">Br</text>
+          </g>
+          <!-- single C-C bond behind the carbon atoms -->
+          <line x1="118" y1="85" x2="142" y2="85" stroke="#6b7280" stroke-width="4" stroke-linecap="round"/>
+          <!-- carbons: same spacing as in the ethene diagram -->
+          <g>
+            <circle cx="104" cy="85" r="22" fill="#111827"/>
+            <circle cx="156" cy="85" r="22" fill="#111827"/>
+            <text x="104" y="91" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">C</text>
+            <text x="156" y="91" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">C</text>
+          </g>
+        </svg>`;
+    }
+
+    function later(fn, ms) {
+      const t = setTimeout(fn, ms);
+      timers.push(t);
+    }
+
+    function clearTimers() {
+      timers.forEach(clearTimeout);
+      timers = [];
+    }
+
+    function positionTools() {
+      const stageRect = stage.getBoundingClientRect();
+      const rectA = tubeA.getBoundingClientRect();
+      const rectE = tubeE.getBoundingClientRect();
+
+      dropperA.style.left = (rectA.left - stageRect.left + rectA.width / 2 - 18) + "px";
+      dropperA.style.top = "8px";
+      dropA.style.left = (rectA.left - stageRect.left + rectA.width / 2 - 6) + "px";
+      dropA.style.top = (rectA.top - stageRect.top + 18) + "px";
+
+      dropperE.style.left = (rectE.left - stageRect.left + rectE.width / 2 - 18) + "px";
+      dropperE.style.top = "8px";
+      dropE.style.left = (rectE.left - stageRect.left + rectE.width / 2 - 6) + "px";
+      dropE.style.top = (rectE.top - stageRect.top + 18) + "px";
+
+      if (!magnifier.dataset.userMoved || magnifier.dataset.userMoved === "false") {
+        positionMagnifierOverAlkene();
+      }
+    }
+
+    function positionMagnifierOverAlkene() {
+      const stageRect = stage.getBoundingClientRect();
+      const rectE = tubeE.getBoundingClientRect();
+      const left = rectE.left - stageRect.left + rectE.width / 2 - 43;
+      const top = rectE.top - stageRect.top + 75;
+      magnifier.style.left = left + 'px';
+      magnifier.style.top = top + 'px';
+    }
+
+    function renderParticles() {
+      const reacted = alkeneReacted;
+      formulaImage.innerHTML = reacted ? dibromoSVG() : etheneSVG();
+    }
+
+    function toggleMagnifier(forceState) {
+      magnifierVisible = typeof forceState === 'boolean' ? forceState : !magnifierVisible;
+      magnifier.classList.toggle('visible', magnifierVisible);
+      zoomPanel.classList.toggle('visible', magnifierVisible);
+      magnifyBtn.textContent = magnifierVisible ? 'Hide magnifying glass' : 'Show magnifying glass';
+      if (magnifierVisible) {
+        renderParticles();
+        if (!magnifier.dataset.userMoved || magnifier.dataset.userMoved === 'false') {
+          positionMagnifierOverAlkene();
+        }
+      }
+    }
+
+    function resetSim() {
+      clearTimers();
+      alkeneReacted = false;
+
+      bromA.className = "bromine";
+      bromE.className = "bromine";
+
+      shellA.classList.remove("shaking", "mixing");
+      shellE.classList.remove("shaking", "mixing");
+      tubeA.classList.remove("mixing");
+      tubeE.classList.remove("mixing");
+
+      dropperA.classList.remove("visible");
+      dropperE.classList.remove("visible");
+      dropA.classList.remove("fall");
+      dropE.classList.remove("fall");
+
+      resultA.textContent = "";
+      resultE.textContent = "";
+      resultA.className = "result";
+      resultE.className = "result";
+
+      addBtn.disabled = false;
+      shakeBtn.disabled = true;
+
+      status.textContent = "";
+      magnifier.dataset.userMoved = 'false';
+      toggleMagnifier(false);
+      positionTools();
+      renderParticles();
+    }
+
+    function addBromine(dropper, drop, bromine, delay) {
+      later(() => dropper.classList.add("visible"), delay);
+      later(() => {
+        drop.classList.remove("fall");
+        void drop.offsetWidth;
+        drop.classList.add("fall");
+      }, delay + 220);
+      later(() => bromine.classList.add("added"), delay + 560);
+      later(() => dropper.classList.remove("visible"), delay + 760);
+    }
+
+    addBtn.addEventListener("click", () => {
+      positionTools();
+      addBtn.disabled = true;
+      shakeBtn.disabled = true;
+      status.textContent = "";
+
+      addBromine(dropperA, dropA, bromA, 0);
+      addBromine(dropperE, dropE, bromE, 650);
+
+      later(() => {
+        status.textContent = "";
+        shakeBtn.disabled = false;
+      }, 1550);
+    });
+
+    shakeBtn.addEventListener("click", () => {
+      shakeBtn.disabled = true;
+
+      status.textContent = "";
+      shellA.classList.add("shaking", "mixing");
+      tubeA.classList.add("mixing");
+
+      later(() => {
+        shellA.classList.remove("shaking", "mixing");
+        tubeA.classList.remove("mixing");
+        resultA.textContent = "Orange colour remains";
+        resultA.className = "result unchanged";
+        status.textContent = "";
+      }, 1400);
+
+      later(() => {
+        shellE.classList.add("shaking", "mixing");
+        tubeE.classList.add("mixing");
+      }, 1900);
+
+      later(() => {
+        bromE.classList.add("clear");
+      }, 2400);
+
+      later(() => {
+        shellE.classList.remove("shaking", "mixing");
+        tubeE.classList.remove("mixing");
+        resultE.textContent = "Orange colour disappears";
+        resultE.className = "result decolourised";
+        status.textContent = "";
+        alkeneReacted = true;
+        if (magnifierVisible) renderParticles();
+      }, 3300);
+    });
+
+    magnifyBtn.addEventListener('click', () => toggleMagnifier());
+    resetBtn.addEventListener("click", resetSim);
+
+    function startDrag(clientX, clientY) {
+      if (!magnifierVisible) return;
+      dragging = true;
+      const rect = magnifier.getBoundingClientRect();
+      dragOffsetX = clientX - rect.left;
+      dragOffsetY = clientY - rect.top;
+      magnifier.dataset.userMoved = 'true';
+    }
+
+    function moveDrag(clientX, clientY) {
+      if (!dragging) return;
+      const stageRect = stage.getBoundingClientRect();
+      const width = magnifier.offsetWidth;
+      const height = magnifier.offsetHeight;
+      let left = clientX - stageRect.left - dragOffsetX;
+      let top = clientY - stageRect.top - dragOffsetY;
+      left = Math.max(0, Math.min(left, stage.clientWidth - width));
+      top = Math.max(0, Math.min(top, stage.clientHeight - height));
+      magnifier.style.left = left + 'px';
+      magnifier.style.top = top + 'px';
+    }
+
+    magnifier.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      startDrag(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+    window.addEventListener('mouseup', () => dragging = false);
+
+    magnifier.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      startDrag(t.clientX, t.clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      if (t) moveDrag(t.clientX, t.clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => dragging = false);
+
+    window.addEventListener("resize", positionTools);
+    positionTools();
+    renderParticles();
+  </script>
+</body>
+</html>

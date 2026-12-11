@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Metal or Non-metal?</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(180deg, #eef5ff 0%, #f9fbff 100%);
+    overflow: hidden;
+  }
+
+  .game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  .title {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 30px;
+    font-weight: bold;
+    color: #1f2d3d;
+    z-index: 20;
+    text-align: center;
+  }
+
+  .subtitle {
+    position: absolute;
+    top: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 17px;
+    color: #46576a;
+    z-index: 20;
+    text-align: center;
+  }
+
+  .score {
+    position: absolute;
+    top: 16px;
+    left: 18px;
+    z-index: 30;
+    font-size: 20px;
+    font-weight: bold;
+    color: #1f2d3d;
+  }
+
+  .progress {
+    position: absolute;
+    top: 48px;
+    left: 18px;
+    z-index: 30;
+    font-size: 17px;
+    font-weight: bold;
+    color: #31465f;
+  }
+
+  .controls {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    display: flex;
+    gap: 10px;
+    z-index: 30;
+  }
+
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 10px;
+    background: #1f2d3d;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .btn:hover {
+    background: #30465f;
+  }
+
+  .zone {
+    position: absolute;
+    top: 140px;
+    bottom: 70px;
+    width: 24%;
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    z-index: 10;
+  }
+
+  .zone.metal {
+    left: 3%;
+    background: rgba(100,149,237,0.20);
+    border: 3px solid rgba(100,149,237,0.55);
+  }
+
+  .zone.nonmetal {
+    right: 3%;
+    background: rgba(255,105,180,0.18);
+    border: 3px solid rgba(255,105,180,0.45);
+  }
+
+  .zone.active {
+    transform: scale(1.02);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+  }
+
+  .zone.metal.active {
+    background: rgba(100,149,237,0.32);
+  }
+
+  .zone.nonmetal.active {
+    background: rgba(255,105,180,0.30);
+  }
+
+  .zone-label {
+    font-size: 34px;
+    font-weight: bold;
+    color: rgba(31,45,61,0.6);
+    letter-spacing: 1px;
+    text-align: center;
+    padding: 0 12px;
+  }
+
+  .centre-panel {
+    position: absolute;
+    left: 50%;
+    top: 56%;
+    transform: translate(-50%, -50%);
+    z-index: 50;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .prompt {
+    font-size: 26px;
+    font-weight: bold;
+    color: #223244;
+    margin-bottom: 16px;
+    background: rgba(255,255,255,0.92);
+    padding: 10px 18px;
+    border-radius: 14px;
+    border: 2px solid #1f2d3d;
+  }
+
+  .atom-svg-wrap {
+    width: 430px;
+    height: 430px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .feedback {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2000;
+  }
+
+  .tick-marker,
+  .cross-marker {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    font-weight: bold;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    text-shadow: 0 8px 18px rgba(0,0,0,0.18);
+    pointer-events: none;
+  }
+
+  .tick-marker {
+    font-size: 140px;
+    color: #13b24b;
+  }
+
+  .cross-marker {
+    font-size: 140px;
+    color: #d62828;
+  }
+
+  .tick-marker.show,
+  .cross-marker.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  .result {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 100;
+    font-size: 24px;
+    font-weight: bold;
+    color: #223244;
+    background: rgba(255,255,255,0.94);
+    border: 2px solid #1f2d3d;
+    border-radius: 14px;
+    padding: 14px 22px;
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    .zone {
+      width: 22%;
+    }
+
+    .zone-label {
+      font-size: 26px;
+    }
+
+    .atom-svg-wrap {
+      width: 340px;
+      height: 340px;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .title { font-size: 22px; top: 10px; }
+    .subtitle { font-size: 14px; top: 40px; width: 90%; }
+    .prompt { font-size: 20px; }
+    .atom-svg-wrap { width: 300px; height: 300px; }
+    .zone {
+      top: 150px;
+      bottom: 90px;
+      width: 20%;
+    }
+    .zone-label {
+      font-size: 20px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <div class="title">Metal or Non-metal?</div>
+  <div class="subtitle">Tap the blue box for metal. Tap the pink box for non-metal.</div>
+
+  <div class="score" id="score">Score: 0 / 10</div>
+  <div class="progress" id="progress">Atom 1 of 10</div>
+
+  <div class="controls">
+    <button class="btn" onclick="startNewGame()">New game</button>
+    <button class="btn" onclick="resetScore()">Reset score</button>
+  </div>
+
+  <div class="zone metal" id="metalZone" onclick="makeChoice('metal')">
+    <div class="zone-label">METAL</div>
+  </div>
+
+  <div class="zone nonmetal" id="nonmetalZone" onclick="makeChoice('nonmetal')">
+    <div class="zone-label">NON-METAL</div>
+  </div>
+
+  <div class="centre-panel">
+    <div class="prompt">What type of element is this atom?</div>
+    <div class="atom-svg-wrap" id="atomWrap"></div>
+  </div>
+
+  <div class="feedback">
+    <div class="tick-marker" id="tickMarker">✓</div>
+    <div class="cross-marker" id="crossMarker">✗</div>
+  </div>
+
+  <div class="result" id="resultBox"></div>
+</div>
+
+<script>
+const first20 = [
+  { number: 1,  symbol: "H",  name: "Hydrogen",   shells: [1],       category: "nonmetal" },
+  { number: 2,  symbol: "He", name: "Helium",     shells: [2],       category: "nonmetal" },
+  { number: 3,  symbol: "Li", name: "Lithium",    shells: [2,1],     category: "metal" },
+  { number: 4,  symbol: "Be", name: "Beryllium",  shells: [2,2],     category: "metal" },
+  { number: 6,  symbol: "C",  name: "Carbon",     shells: [2,4],     category: "nonmetal" },
+  { number: 7,  symbol: "N",  name: "Nitrogen",   shells: [2,5],     category: "nonmetal" },
+  { number: 8,  symbol: "O",  name: "Oxygen",     shells: [2,6],     category: "nonmetal" },
+  { number: 9,  symbol: "F",  name: "Fluorine",   shells: [2,7],     category: "nonmetal" },
+  { number: 10, symbol: "Ne", name: "Neon",       shells: [2,8],     category: "nonmetal" },
+  { number: 11, symbol: "Na", name: "Sodium",     shells: [2,8,1],   category: "metal" },
+  { number: 12, symbol: "Mg", name: "Magnesium",  shells: [2,8,2],   category: "metal" },
+  { number: 13, symbol: "Al", name: "Aluminium",  shells: [2,8,3],   category: "metal" },
+  { number: 15, symbol: "P",  name: "Phosphorus", shells: [2,8,5],   category: "nonmetal" },
+  { number: 16, symbol: "S",  name: "Sulfur",     shells: [2,8,6],   category: "nonmetal" },
+  { number: 17, symbol: "Cl", name: "Chlorine",   shells: [2,8,7],   category: "nonmetal" },
+  { number: 18, symbol: "Ar", name: "Argon",      shells: [2,8,8],   category: "nonmetal" },
+  { number: 19, symbol: "K",  name: "Potassium",  shells: [2,8,8,1], category: "metal" },
+  { number: 20, symbol: "Ca", name: "Calcium",    shells: [2,8,8,2], category: "metal" }
+];
+
+const atomWrap = document.getElementById("atomWrap");
+const scoreEl = document.getElementById("score");
+const progressEl = document.getElementById("progress");
+const resultBox = document.getElementById("resultBox");
+const tickMarker = document.getElementById("tickMarker");
+const crossMarker = document.getElementById("crossMarker");
+const metalZone = document.getElementById("metalZone");
+const nonmetalZone = document.getElementById("nonmetalZone");
+
+let score = 0;
+let atomIndex = 0;
+let roundAtoms = [];
+let currentTarget = null;
+let locked = false;
+const totalQuestions = 10;
+
+function shuffle(array) {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildRoundAtoms() {
+  const base = shuffle(first20);
+  roundAtoms = [];
+  while (roundAtoms.length < totalQuestions) {
+    roundAtoms.push(...shuffle(base));
+  }
+  roundAtoms = roundAtoms.slice(0, totalQuestions);
+}
+
+function startNewGame() {
+  score = 0;
+  atomIndex = 0;
+  locked = false;
+  resultBox.style.display = "none";
+  buildRoundAtoms();
+  loadCurrentAtom();
+}
+
+function resetScore() {
+  startNewGame();
+}
+
+function loadCurrentAtom() {
+  currentTarget = roundAtoms[atomIndex];
+  locked = false;
+  updateScore();
+  updateProgress();
+  showAtom(currentTarget);
+  clearZoneHighlights();
+}
+
+function updateScore() {
+  scoreEl.textContent = `Score: ${score} / ${totalQuestions}`;
+}
+
+function updateProgress() {
+  progressEl.textContent = `Atom ${atomIndex + 1} of ${totalQuestions}`;
+}
+
+function showAtom(element) {
+  atomWrap.innerHTML = buildAtomSVG(element.shells);
+}
+
+function buildAtomSVG(shells) {
+  const cx = 215;
+  const cy = 215;
+  const shellRadii = [55, 95, 135, 175];
+
+  let svg = `
+    <svg width="430" height="430" viewBox="0 0 430 430">
+      <rect x="0" y="0" width="430" height="430" fill="transparent"/>
+  `;
+
+  shells.forEach((count, i) => {
+    const r = shellRadii[i];
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#6a88a8" stroke-width="3"/>`;
+    svg += drawElectronsOnShell(cx, cy, r, count, i);
+  });
+
+  svg += `
+      <circle cx="${cx}" cy="${cy}" r="36" fill="#f4c542" stroke="#1f2d3d" stroke-width="3"/>
+      <text x="${cx}" y="${cy + 10}" text-anchor="middle" font-size="42" font-weight="bold" fill="#1f2d3d">?</text>
+    </svg>
+  `;
+  return svg;
+}
+
+function drawElectronsOnShell(cx, cy, r, count, shellIndex) {
+  let out = "";
+
+  if (shellIndex === 0) {
+    if (count >= 1) out += electron(cx, cy - r);
+    if (count >= 2) out += electron(cx, cy + r);
+    return out;
+  }
+
+  const orbitals = [
+    { x: cx,     y: cy - r, type: "top" },
+    { x: cx + r, y: cy,     type: "right" },
+    { x: cx,     y: cy + r, type: "bottom" },
+    { x: cx - r, y: cy,     type: "left" }
+  ];
+
+  const placed = [0, 0, 0, 0];
+  let remaining = count;
+
+  for (let i = 0; i < 4 && remaining > 0; i++) {
+    placed[i]++;
+    remaining--;
+  }
+
+  for (let i = 0; i < 4 && remaining > 0; i++) {
+    if (placed[i] < 2) {
+      placed[i]++;
+      remaining--;
+    }
+  }
+
+  for (let i = 0; i < 4; i++) {
+    if (placed[i] === 1) {
+      out += electron(orbitals[i].x, orbitals[i].y);
+    } else if (placed[i] === 2) {
+      out += electronPair(orbitals[i].x, orbitals[i].y, orbitals[i].type);
+    }
+  }
+
+  return out;
+}
+
+function electronPair(x, y, orbitalType) {
+  const gap = 10;
+  if (orbitalType === "top" || orbitalType === "bottom") {
+    return electron(x - gap, y) + electron(x + gap, y);
+  }
+  return electron(x, y - gap) + electron(x, y + gap);
+}
+
+function electron(x, y) {
+  return `<circle cx="${x}" cy="${y}" r="7" fill="#1f2d3d"/>`;
+}
+
+function makeChoice(choice) {
+  if (locked || !currentTarget) return;
+
+  locked = true;
+  highlightChosenZone(choice);
+
+  const correct = choice === currentTarget.category;
+
+  if (correct) {
+    score++;
+    updateScore();
+    showTick();
+  } else {
+    showCross();
+  }
+
+  setTimeout(() => {
+    atomIndex++;
+    if (atomIndex >= totalQuestions) {
+      showResult();
+    } else {
+      loadCurrentAtom();
+    }
+  }, 700);
+}
+
+function highlightChosenZone(choice) {
+  clearZoneHighlights();
+  if (choice === "metal") {
+    metalZone.classList.add("active");
+  } else {
+    nonmetalZone.classList.add("active");
+  }
+}
+
+function clearZoneHighlights() {
+  metalZone.classList.remove("active");
+  nonmetalZone.classList.remove("active");
+}
+
+function showTick() {
+  tickMarker.classList.add("show");
+  setTimeout(() => tickMarker.classList.remove("show"), 500);
+}
+
+function showCross() {
+  crossMarker.classList.add("show");
+  setTimeout(() => crossMarker.classList.remove("show"), 500);
+}
+
+function showResult() {
+  atomWrap.innerHTML = "";
+  progressEl.textContent = "Finished";
+  clearZoneHighlights();
+  resultBox.textContent = `Game complete: ${score} / ${totalQuestions}`;
+  resultBox.style.display = "block";
+}
+
+startNewGame();
+</script>
+</body>
+</html>

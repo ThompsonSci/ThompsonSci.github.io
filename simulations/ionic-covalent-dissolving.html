@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ionic vs Covalent: Dissolving Simulator</title>
+  <style>
+    :root{ --bg:#f6f8fb; --panel:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; }
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      background: radial-gradient(1200px 800px at 10% 10%, #ffffff, var(--bg));
+      color:var(--ink);
+    }
+    .wrap{
+      max-width:1100px;
+      margin:18px auto;
+      padding:14px;
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:14px;
+    }
+    .card{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius:14px;
+      box-shadow:0 8px 30px rgba(15,23,42,0.06);
+      overflow:hidden;
+    }
+    .left{padding:14px;}
+    h1{font-size:18px;margin:0 0 8px;}
+    .sub{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.35;}
+    .btns{display:flex;gap:10px;margin-top:10px; flex-wrap:wrap;}
+    button{
+      border:1px solid var(--line);
+      background:#fff;
+      padding:9px 10px;
+      border-radius:10px;
+      cursor:pointer;
+      color:var(--ink);
+      font-weight:600;
+      font-size:13px;
+      flex:1;
+      min-width:150px;
+    }
+    button:hover{border-color:#94a3b8;}
+    canvas{display:block;width:100%;height:560px;}
+    .footer{
+      padding:10px 14px 12px;
+      border-top:1px solid var(--line);
+      font-size:12.5px;
+      color:var(--muted);
+      background:#fbfdff;
+    }
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size:12px;
+      padding:2px 6px;
+      border:1px solid var(--line);
+      border-bottom-width:2px;
+      border-radius:6px;
+      background:#fff;
+      color:#334155;
+    }
+    .row{display:flex;align-items:center;gap:10px;margin:10px 0;}
+    label{font-size:13px;color:var(--muted);min-width:120px;}
+    .read{font-weight:700;color:var(--ink);}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card left">
+      <h1>Ionic vs Covalent: dissolving contrast</h1>
+      <p class="sub">
+        Add water to both test tubes. The <b>ionic compound</b> dissolves: ions separate and spread through the water.
+        The <b>covalent molecular compound</b> does not dissolve: it stays as a clump/solid.
+      </p>
+
+      <div class="row">
+        <label>Water level</label>
+        <div class="read" id="lvlRead">0%</div>
+      </div>
+      <div class="row" style="margin-top:-2px;">
+        <label>Dissolved (ionic)</label>
+        <div class="read" id="disRead">0%</div>
+      </div>
+
+      <div class="btns">
+        <button id="waterBtn">Add water</button>
+        <button id="fillBtn">Fill to top</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+
+      <p class="sub" style="margin-top:12px;">
+        Keyboard: <span class="kbd">W</span> add water, <span class="kbd">F</span> fill to top, <span class="kbd">R</span> reset.
+      </p>
+    </div>
+
+    <div class="card">
+      <canvas id="sim" width="900" height="560"></canvas>
+      <div class="footer">
+        Stream auto-disappears as soon as the water reaches the visible top (100%), while the fill can continue “above” the opening.
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('sim');
+  const ctx = canvas.getContext('2d');
+
+  const waterBtn = document.getElementById('waterBtn');
+  const fillBtn  = document.getElementById('fillBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const lvlRead  = document.getElementById('lvlRead');
+  const disRead  = document.getElementById('disRead');
+
+  const clamp = (v,a,b)=>Math.max(a, Math.min(b,v));
+  const rnd = (a,b)=>a + Math.random()*(b-a);
+
+  // ---------- Geometry ----------
+  const scene = { thermoX: 40, thermoY: 80, thermoW: 54, thermoH: 380 };
+
+  function tubeRects(){
+    const x0 = scene.thermoX + scene.thermoW + 40;
+    const y0 = 70;
+    const w = 300, h = 410, gap = 54;
+    return {
+      ionic:   { x:x0,           y:y0, w, h },
+      covalent:{ x:x0 + w + gap, y:y0, w, h }
+    };
+  }
+
+  function tubeInterior(rect){
+    const insetX = 12, insetTop = 22, insetBottom = 34;
+    const pad = 12;
+    return {
+      left: rect.x + insetX + pad,
+      right: rect.x + rect.w - insetX - pad,
+      top: rect.y + insetTop + pad,
+      bottom: rect.y + rect.h - insetBottom - pad
+    };
+  }
+
+  function tubePath(x, y, w, h){
+    const r = w / 2;
+    const cy = y + h - r;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, cy);
+    ctx.arc(x + w/2, cy, r, Math.PI, 0, true);
+    ctx.lineTo(x + w, y);
+  }
+
+  function clipToTube(rect){
+    ctx.save();
+    tubePath(rect.x+12, rect.y+22, rect.w-24, rect.h-34);
+    ctx.clip();
+  }
+
+  // ---------- State ----------
+  // waterLevel can exceed 1.0 (surface above visible opening)
+  let waterLevel = 0;
+  let waterTarget = 0;
+  let waterPouring = false;
+
+  let dissolve = 0;
+  let dissolveStarted = false;
+
+  // Overfill parameters
+  const MAX_FILL_LEVEL = 1.12;
+  const FILL_TO_TOP    = 1.10;
+
+  // Hide the surface line once it reaches the visible top.
+  // (We still allow overfill >1 to imply it continues up the unseen tube.)
+  const SURFACE_HIDE_PAD = 8;
+
+  // IMPORTANT: stream should vanish as soon as we hit the visible top
+  const STREAM_STOP_LEVEL = 1.0;
+
+  // ---------- Particles ----------
+  const ION_R = 11;
+  const MOL_R = 14;
+
+  let ions = [];
+  let mols = [];
+
+  function updateReadouts(){
+    const pct = Math.round(clamp(waterLevel,0,1)*100);
+    lvlRead.textContent = `${pct}%`;
+    disRead.textContent = `${Math.round(dissolve*100)}%`;
+  }
+
+  function initParticles(){
+    ions = [];
+    mols = [];
+
+    waterLevel = 0;
+    waterTarget = 0;
+    waterPouring = false;
+
+    dissolve = 0;
+    dissolveStarted = false;
+
+    const { ionic, covalent } = tubeRects();
+
+    // Ionic lattice
+    const bI = tubeInterior(ionic);
+    const bandH = 170;
+    const yTopI = bI.bottom - bandH;
+    const yBotI = bI.bottom;
+
+    const dxI = ION_R * 2.15;
+    const dyI = ION_R * 2.05;
+
+    let row = 0;
+    for (let y = yBotI - ION_R - 6; y >= yTopI + ION_R + 6; y -= dyI, row++){
+      const xOffset = (row % 2) ? dxI*0.5 : 0;
+      let col = 0;
+      for (let x = bI.left + ION_R + 6 + xOffset; x <= bI.right - ION_R - 6; x += dxI, col++){
+        const q = ((row + col) % 2 === 0) ? +1 : -1;
+        ions.push({
+          ax:x, ay:y,
+          x:x,  y:y,
+          vx:0, vy:0,
+          q,
+          state:"solid",
+          escaped:false
+        });
+      }
+    }
+
+    // Covalent clump
+    const bC = tubeInterior(covalent);
+    const slabH = 155;
+    const startY = bC.bottom - slabH + MOL_R + 6;
+    const spacingX = MOL_R*2.08;
+    const spacingY = MOL_R*1.86;
+
+    let r = 0;
+    for (let y = startY; y <= bC.bottom - MOL_R - 6; y += spacingY, r++){
+      const xOffset = (r % 2) ? spacingX*0.5 : 0;
+      for (let x = bC.left + MOL_R + 4 + xOffset; x <= bC.right - MOL_R - 4; x += spacingX){
+        mols.push({
+          ax:x, ay:y,
+          x:x,  y:y,
+          rot:rnd(0,Math.PI*2),
+          vph1:rnd(0,Math.PI*2),
+          vph2:rnd(0,Math.PI*2)
+        });
+      }
+    }
+    mols.sort((a,b)=>b.y-a.y);
+    mols = mols.slice(0, 50);
+
+    updateReadouts();
+  }
+
+  // ---------- Controls ----------
+  function addWater(){
+    waterTarget = clamp(Math.max(waterTarget, waterLevel) + 0.28, 0, MAX_FILL_LEVEL);
+    waterPouring = true;
+  }
+  function fillToTop(){
+    waterTarget = FILL_TO_TOP;
+    waterPouring = true;
+  }
+  function resetAll(){ initParticles(); }
+
+  waterBtn.addEventListener('click', addWater);
+  fillBtn.addEventListener('click', fillToTop);
+  resetBtn.addEventListener('click', resetAll);
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w') addWater();
+    if (k === 'f') fillToTop();
+    if (k === 'r') resetAll();
+  });
+
+  initParticles();
+
+  // ---------- Drawing ----------
+  function drawTube(rect, title, subtitle){
+    ctx.save();
+
+    tubePath(rect.x, rect.y, rect.w, rect.h);
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,0.9)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    tubePath(rect.x+10, rect.y+10, rect.w-20, rect.h-20);
+    ctx.strokeStyle = 'rgba(226,232,240,0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 16px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.fillText(title, rect.x+14, rect.y-10);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '12.5px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.fillText(subtitle, rect.x+14, rect.y+10);
+
+    ctx.restore();
+  }
+
+  function drawIon(ion){
+    ctx.beginPath();
+    ctx.arc(ion.x, ion.y, ION_R, 0, Math.PI*2);
+    ctx.fillStyle = ion.q>0 ? 'rgba(239,68,68,0.92)' : 'rgba(59,130,246,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(15,23,42,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.font = '700 12px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ion.q>0 ? '+' : '−', ion.x, ion.y+0.5);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawCovalentMolecule(p, dt, time){
+    const amp = 0.7 + 0.6*Math.sin(time*0.8);
+    p.vph1 += 4.0*dt;
+    p.vph2 += 4.7*dt;
+    const ox = Math.cos(p.vph1) * amp;
+    const oy = Math.sin(p.vph2) * amp;
+
+    const C = 7, H = 3.3, bond = 13, Hdist = 12;
+
+    ctx.save();
+    ctx.translate(p.x + ox, p.y + oy);
+    ctx.rotate(p.rot);
+
+    const c1 = {x:-bond/2,y:0};
+    const c2 = {x:+bond/2,y:0};
+
+    ctx.strokeStyle = 'rgba(15,23,42,0.28)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(c1.x,c1.y); ctx.lineTo(c2.x,c2.y);
+    ctx.stroke();
+
+    function atom(x,y,r,fill,strokeAlpha){
+      ctx.beginPath();
+      ctx.arc(x,y,r,0,Math.PI*2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(15,23,42,${strokeAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    atom(c1.x,c1.y,C,'rgba(51,65,85,0.95)',0.14);
+    atom(c2.x,c2.y,C,'rgba(51,65,85,0.95)',0.14);
+
+    const angles1 = [-Math.PI*0.7, Math.PI*0.7, Math.PI];
+    const angles2 = [-Math.PI*0.3, Math.PI*0.3, 0];
+
+    ctx.strokeStyle = 'rgba(15,23,42,0.18)';
+    ctx.lineWidth = 1.2;
+
+    for (const a of angles1){
+      const hx = c1.x + Math.cos(a)*Hdist;
+      const hy = c1.y + Math.sin(a)*Hdist;
+      ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(hx,hy); ctx.stroke();
+      atom(hx,hy,H,'rgba(248,250,252,0.96)',0.10);
+    }
+    for (const a of angles2){
+      const hx = c2.x + Math.cos(a)*Hdist;
+      const hy = c2.y + Math.sin(a)*Hdist;
+      ctx.beginPath(); ctx.moveTo(c2.x,c2.y); ctx.lineTo(hx,hy); ctx.stroke();
+      atom(hx,hy,H,'rgba(248,250,252,0.96)',0.10);
+    }
+
+    ctx.restore();
+  }
+
+  function getSurfaceY(bounds, level){
+    const h = (bounds.bottom - bounds.top) * level;
+    return bounds.bottom - h;
+  }
+
+  function isSurfaceVisible(bounds, level){
+    const yFlat = getSurfaceY(bounds, level);
+    return yFlat > bounds.top + SURFACE_HIDE_PAD;
+  }
+
+  function drawWaterFill(rect, bounds, level, time){
+    if (level <= 0.001) return;
+
+    const yFlat = getSurfaceY(bounds, level);
+
+    // ALSO hide the surface line once we've reached 100% (top),
+    // even if the calculated yFlat is still slightly within bounds.
+    const surfaceVisible = (level < STREAM_STOP_LEVEL) && isSurfaceVisible(bounds, level);
+
+    const A = 5 + 7*Math.min(level,1);
+    const k = 2*Math.PI / (rect.w-48);
+    const w = 1.1;
+    const phase = time * w;
+
+    ctx.save();
+
+    ctx.fillStyle = 'rgba(147,197,253,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, bounds.bottom);
+
+    const ySurfaceForFill = surfaceVisible ? yFlat : (bounds.top - 60);
+
+    for (let x=bounds.left; x<=bounds.right; x+=8){
+      const y = surfaceVisible
+        ? (ySurfaceForFill + A*Math.sin(k*(x-bounds.left) + phase))
+        : ySurfaceForFill;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(bounds.right, bounds.bottom);
+    ctx.closePath();
+    ctx.fill();
+
+    if (surfaceVisible){
+      ctx.strokeStyle = 'rgba(96,165,250,0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x=bounds.left; x<=bounds.right; x+=8){
+        const y = yFlat + A*Math.sin(k*(x-bounds.left) + phase);
+        if (x===bounds.left) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // ---------- Physics helpers ----------
+  function waterTopY(bounds){
+    // If we've reached the top (>=100%) OR surface isn't visible, treat the water as extending above the opening.
+    if (waterLevel >= STREAM_STOP_LEVEL) return bounds.top - 200;
+    if (!isSurfaceVisible(bounds, waterLevel)) return bounds.top - 200;
+    const yFlat = getSurfaceY(bounds, waterLevel);
+    return yFlat - 2;
+  }
+
+  function flowAccel(x, y, t){
+    const sx = x * 0.018;
+    const sy = y * 0.018;
+
+    const a1 = 1.6180339887;
+    const a2 = 1.4142135623;
+    const a3 = 1.7320508076;
+
+    const tt = t * 0.35;
+
+    const dpsi_dx =
+      a1*Math.cos(sx*a1 + tt*0.97) +
+      0.55*a3*Math.cos((sx+sy)*a3 + tt*0.61) +
+      0.35*0.7*(-Math.sin((sx*0.7 - sy*1.1) + tt*0.41));
+
+    const dpsi_dy =
+      -0.7*a2*Math.sin(sy*a2 - tt*1.13) +
+      0.55*a3*Math.cos((sx+sy)*a3 + tt*0.61) +
+      0.35*(-1.1)*(-Math.sin((sx*0.7 - sy*1.1) + tt*0.41));
+
+    return { ax: dpsi_dy, ay: -dpsi_dx };
+  }
+
+  function stepWater(dt){
+    if (!waterPouring) return;
+    const rate = 0.60;
+    waterLevel += (waterTarget - waterLevel) * (1 - Math.exp(-rate*dt));
+    if (Math.abs(waterTarget - waterLevel) < 0.0015){
+      waterLevel = waterTarget;
+      waterPouring = false;
+    }
+  }
+
+  function stepDissolve(dt){
+    const { ionic } = tubeRects();
+    const bI = tubeInterior(ionic);
+
+    if (waterLevel <= 0.05) return;
+
+    const yTop = waterTopY(bI);
+    const bandTop = bI.bottom - 170;
+
+    if (yTop < bandTop + 20) dissolveStarted = true;
+    if (!dissolveStarted) return;
+
+    const submerge = clamp((bandTop + 30 - yTop) / 120, 0, 1);
+    const rate = 0.12 + 0.60*submerge;
+    dissolve = clamp(dissolve + rate*dt, 0, 1);
+  }
+
+  function releaseIonsGradually(){
+    if (dissolve <= 0.001) return;
+
+    const total = ions.length;
+    const shouldBeFree = Math.floor(total * dissolve);
+
+    let freeCount = 0;
+    for (const ion of ions) if (ion.state === "free") freeCount++;
+
+    let toRelease = shouldBeFree - freeCount;
+    if (toRelease <= 0) return;
+    toRelease = Math.min(toRelease, 8);
+
+    const { ionic } = tubeRects();
+    const bI = tubeInterior(ionic);
+    const yTop = waterTopY(bI);
+
+    for (const ion of ions){
+      if (toRelease <= 0) break;
+      if (ion.state !== "solid") continue;
+
+      ion.state = "free";
+
+      ion.ax = ion.x;
+      ion.ay = ion.y;
+
+      ion.vx = rnd(-170, 170);
+      ion.vy = rnd(-130, 70);
+
+      ion.x = clamp(ion.x + rnd(-8,8), bI.left + ION_R, bI.right - ION_R);
+      ion.y = clamp(ion.y - rnd(0,14), yTop + ION_R + 2, bI.bottom - ION_R);
+
+      ion.escaped = false;
+      toRelease--;
+    }
+  }
+
+  function maybeEscapeAtTop(){
+    const { ionic } = tubeRects();
+    const bI = tubeInterior(ionic);
+
+    // Only allow escape once we are at/above 100%
+    if (waterLevel < STREAM_STOP_LEVEL) return;
+
+    const escapeY = bI.top - 6;
+    for (const ion of ions){
+      if (ion.state !== "free" || ion.escaped) continue;
+      if (ion.y + ION_R < escapeY){
+        ion.escaped = true;
+      }
+    }
+  }
+
+  function stepIons(dt, time){
+    const { ionic } = tubeRects();
+    const bI = tubeInterior(ionic);
+
+    const fillFrac = clamp(Math.min(waterLevel,1), 0, 1);
+
+    const vib = 0.6 + 3.0*fillFrac;
+    const kSpring = 160;
+    const damp = 12;
+
+    const yTop = waterTopY(bI);
+
+    const flowS = 70  * clamp((fillFrac - 0.08)/0.92, 0, 1);
+    const brown = 320 * clamp((fillFrac - 0.08)/0.92, 0, 1);
+    const kickProb = 0.07 * clamp((fillFrac - 0.10)/0.90, 0, 1);
+    const kickA = 650;
+
+    const drag = 1.35;
+    const g = 12;
+    const vcap = 460;
+
+    // “Surface visible” only while below 100%
+    const surfaceVisible = (waterLevel < STREAM_STOP_LEVEL) && isSurfaceVisible(bI, waterLevel);
+
+    for (const ion of ions){
+      if (ion.escaped) continue;
+
+      if (ion.state === "solid"){
+        const axN = (Math.random()*2-1) * (85*vib);
+        const ayN = (Math.random()*2-1) * (85*vib);
+
+        const dx = ion.x - ion.ax;
+        const dy = ion.y - ion.ay;
+
+        const ax = -kSpring*dx - damp*ion.vx + axN;
+        const ay = -kSpring*dy - damp*ion.vy + ayN;
+
+        ion.vx += ax * dt;
+        ion.vy += ay * dt;
+
+        ion.vx *= Math.exp(-2.0*dt);
+        ion.vy *= Math.exp(-2.0*dt);
+
+        ion.x += ion.vx * dt;
+        ion.y += ion.vy * dt;
+
+        const maxDisp = 3 + 6*fillFrac;
+        const ddx = ion.x - ion.ax;
+        const ddy = ion.y - ion.ay;
+        const d = Math.hypot(ddx, ddy);
+        if (d > maxDisp){
+          const s = maxDisp/d;
+          ion.x = ion.ax + ddx*s;
+          ion.y = ion.ay + ddy*s;
+          ion.vx *= 0.6;
+          ion.vy *= 0.6;
+        }
+
+        ion.x = clamp(ion.x, bI.left + ION_R, bI.right - ION_R);
+        ion.y = clamp(ion.y, bI.top + ION_R, bI.bottom - ION_R);
+      } else {
+        if (waterLevel <= 0.02) continue;
+
+        const f = flowAccel(ion.x, ion.y, time);
+        const axF = f.ax * flowS;
+        const ayF = f.ay * flowS;
+
+        let axB = (Math.random()*2-1) * brown;
+        let ayB = (Math.random()*2-1) * brown;
+        if (Math.random() < kickProb){
+          axB += (Math.random()*2-1) * kickA;
+          ayB += (Math.random()*2-1) * kickA;
+        }
+
+        ion.vx += (axF + axB) * dt;
+        ion.vy += (ayF + ayB + g) * dt;
+
+        const dmp = Math.exp(-drag*dt);
+        ion.vx *= dmp;
+        ion.vy *= dmp;
+
+        const sp = Math.hypot(ion.vx, ion.vy);
+        if (sp > vcap){
+          ion.vx = (ion.vx/sp)*vcap;
+          ion.vy = (ion.vy/sp)*vcap;
+        }
+
+        ion.x += ion.vx * dt;
+        ion.y += ion.vy * dt;
+
+        if (surfaceVisible && (ion.y - ION_R < yTop)){
+          ion.y = yTop + ION_R;
+          if (ion.vy < 0) ion.vy = -ion.vy * 0.40;
+        }
+
+        if (ion.x - ION_R < bI.left){ ion.x = bI.left + ION_R; ion.vx = Math.abs(ion.vx)*0.60; }
+        if (ion.x + ION_R > bI.right){ ion.x = bI.right - ION_R; ion.vx = -Math.abs(ion.vx)*0.60; }
+        if (ion.y + ION_R > bI.bottom){ ion.y = bI.bottom - ION_R; ion.vy = -Math.abs(ion.vy)*0.40; }
+
+        if (surfaceVisible && ion.y - ION_R < bI.top){
+          ion.y = bI.top + ION_R;
+          if (ion.vy < 0) ion.vy = -ion.vy * 0.35;
+        }
+      }
+    }
+
+    // overlap solver
+    const minD = ION_R*2;
+    const minD2 = minD*minD;
+
+    for (let it=0; it<6; it++){
+      for (let i=0; i<ions.length; i++){
+        const a = ions[i];
+        if (a.escaped) continue;
+        for (let j=i+1; j<ions.length; j++){
+          const b = ions[j];
+          if (b.escaped) continue;
+
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let d2 = dx*dx + dy*dy;
+          if (d2 === 0){ dx=(Math.random()-0.5)*0.001; dy=(Math.random()-0.5)*0.001; d2=dx*dx+dy*dy; }
+
+          if (d2 < minD2){
+            const d = Math.sqrt(d2);
+            const nx = dx/d, ny = dy/d;
+            const overlap = (minD - d);
+            const push = overlap * 0.5;
+
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+
+            a.x = clamp(a.x, bI.left + ION_R, bI.right - ION_R);
+            b.x = clamp(b.x, bI.left + ION_R, bI.right - ION_R);
+
+            if (surfaceVisible){
+              a.y = clamp(a.y, bI.top + ION_R, bI.bottom - ION_R);
+              b.y = clamp(b.y, bI.top + ION_R, bI.bottom - ION_R);
+            } else {
+              const topLimit = bI.top - 260;
+              a.y = clamp(a.y, topLimit, bI.bottom - ION_R);
+              b.y = clamp(b.y, topLimit, bI.bottom - ION_R);
+            }
+
+            if (surfaceVisible){
+              if (a.state==="free" && a.y - ION_R < yTop) a.y = yTop + ION_R;
+              if (b.state==="free" && b.y - ION_R < yTop) b.y = yTop + ION_R;
+            }
+
+            for (const ion of [a,b]){
+              if (ion.state==="solid"){
+                const ddx = ion.x - ion.ax;
+                const ddy = ion.y - ion.ay;
+                const maxDisp = 3 + 6*fillFrac;
+                const dist = Math.hypot(ddx, ddy);
+                if (dist > maxDisp){
+                  const s = maxDisp / dist;
+                  ion.x = ion.ax + ddx*s;
+                  ion.y = ion.ay + ddy*s;
+                  ion.vx *= 0.6;
+                  ion.vy *= 0.6;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function stepCovalent(dt, time){
+    const { covalent } = tubeRects();
+    const bC = tubeInterior(covalent);
+    const yTop = waterTopY(bC);
+
+    for (const p of mols){
+      const submerged = (p.ay > yTop) ? 1 : 0;
+      const jig = 0.6*submerged;
+      p.x = p.ax + (Math.random()*2-1)*jig;
+      p.y = p.ay + (Math.random()*2-1)*jig;
+      p.x = clamp(p.x, bC.left + MOL_R, bC.right - MOL_R);
+      p.y = clamp(p.y, bC.top + MOL_R, bC.bottom - MOL_R);
+    }
+  }
+
+  // ---------- Pour stream ----------
+  // Requirement: remove filling stream as soon as water reaches the top (100%),
+  // and never draw any splash.
+  function drawPourStream(tRect, time){
+    if (waterLevel >= STREAM_STOP_LEVEL) return; // <-- key fix: stops exactly at “top”
+    const b = tubeInterior(tRect);
+    if (!isSurfaceVisible(b, waterLevel)) return;
+
+    const streamXFrac = 0.60;
+    const rimInsetY   = 18;
+    const wobbleAmp   = 5;
+
+    const x = tRect.x + tRect.w * streamXFrac;
+    const yTop = tRect.y - 12;
+    const yRim = tRect.y + rimInsetY;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(96,165,250,0.70)';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, yTop);
+    ctx.lineTo(x + Math.sin(time*9)*wobbleAmp, yRim);
+    ctx.stroke();
+    ctx.restore();
+
+    const ySurf = waterTopY(b);
+    const yEnd = clamp(ySurf + 6, yRim + 18, b.bottom - 12);
+
+    ctx.save();
+    clipToTube(tRect);
+    ctx.strokeStyle = 'rgba(96,165,250,0.55)';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + Math.sin(time*9)*wobbleAmp, yRim);
+    ctx.lineTo(x + Math.sin(time*9 + 1.2)*wobbleAmp, yEnd);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Render loop ----------
+  let last = performance.now();
+
+  function step(now){
+    const dt = Math.min(0.04, (now-last)/1000);
+    last = now;
+    const time = now/1000;
+
+    stepWater(dt);
+    stepDissolve(dt);
+    releaseIonsGradually();
+
+    stepIons(dt, time);
+    stepCovalent(dt, time);
+    maybeEscapeAtTop();
+
+    updateReadouts();
+
+    // background
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const bg = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+    bg.addColorStop(0,'#ffffff');
+    bg.addColorStop(1,'#f1f5f9');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    const { ionic, covalent } = tubeRects();
+
+    drawTube(ionic, 'Ionic compound', 'Dissolves in water (ions disperse)');
+    drawTube(covalent, 'Covalent molecular compound', 'Does not dissolve');
+
+    // ionic contents
+    clipToTube(ionic);
+    const bI = tubeInterior(ionic);
+    drawWaterFill(ionic, bI, waterLevel, time);
+    for (const ion of ions){
+      if (ion.escaped) continue;
+      drawIon(ion);
+    }
+    ctx.restore();
+
+    // covalent contents
+    clipToTube(covalent);
+    const bC = tubeInterior(covalent);
+    drawWaterFill(covalent, bC, waterLevel, time);
+    for (const p of mols) drawCovalentMolecule(p, dt, time);
+    ctx.restore();
+
+    // stream last (auto-stops at 100%)
+    if (waterPouring){
+      drawPourStream(ionic, time);
+      drawPourStream(covalent, time);
+    }
+
+    requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

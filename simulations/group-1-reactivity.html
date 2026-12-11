@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Group 1 Reactivity Simulator</title>
+<style>
+  :root{
+    --ink:#172033;
+    --muted:#64748b;
+    --line:#d8dee9;
+    --panel:#ffffff;
+    --soft:#f5f7fb;
+    --accent:#2563eb;
+    --accent2:#0f766e;
+    --danger:#b42318;
+    --success:#177245;
+    --shadow:0 14px 34px rgba(15,23,42,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#f3f6fa;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  button{font:inherit}
+  .app{min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
+  header{padding:18px 24px 12px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+  h1{font-size:clamp(24px,3vw,38px);line-height:1.05;margin:0;letter-spacing:-.035em}
+  .subtitle{margin-top:7px;color:var(--muted);font-size:14px}
+  main{padding:0 24px 18px;display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;min-height:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+  .metals{padding:12px;display:flex;flex-direction:column;gap:8px}
+  .metal-btn{position:relative;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);cursor:pointer;text-align:left;transition:.16s ease}
+  .metal-btn:hover{transform:translateY(-1px);border-color:#b9c4d4}
+  .metal-btn.active{background:#172033;color:#fff;border-color:#172033;box-shadow:0 8px 18px rgba(15,23,42,.16)}
+  .metal-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .symbol{font-weight:800;font-size:25px;letter-spacing:-.03em}
+  .name{font-size:12px;opacity:.78}
+  .label-energy-slot{width:100%;height:8px;margin-top:8px;position:relative}
+  .label-energy-track{height:8px;border-radius:999px;background:#dbe3ef;overflow:hidden;position:relative;transition:width .25s ease}
+  .label-energy-fill{position:absolute;inset:0 auto 0 0;width:0%;border-radius:inherit;background:#2563eb;transition:width .07s linear}
+  .metal-btn.active .label-energy-track{background:rgba(255,255,255,.24)}
+  .metal-btn.active .label-energy-fill{background:#93c5fd}
+  .metal-btn.ionised .label-energy-fill{background:#86efac;width:100%!important}
+  .canvas-panel{position:relative;overflow:hidden;min-height:560px}
+  #atomCanvas{display:block;width:100%;height:100%;min-height:560px;touch-action:none;cursor:default}
+  .canvas-top{position:absolute;left:16px;top:16px;display:flex;gap:8px;flex-wrap:wrap;z-index:2}
+  .pill,.control{border:1px solid rgba(23,32,51,.12);background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border-radius:999px;padding:8px 11px;font-size:12px;color:var(--ink)}
+  .control{cursor:pointer}
+  .control:hover{background:#fff}
+  .canvas-bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.95) 35%,#fff 100%);display:flex;justify-content:center;pointer-events:none}
+  .prompt{pointer-events:auto;border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px 14px;font-weight:650;font-size:14px;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+  footer{padding:0 24px 18px;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:20px}
+  .key{display:flex;gap:14px;flex-wrap:wrap}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .outer{background:#2563eb}.inner{background:#7788a8}.nucleus{background:#b42318}
+  @media (max-width:1000px){
+    main{grid-template-columns:150px minmax(0,1fr)}
+    .canvas-panel{min-height:520px}
+    #atomCanvas{min-height:520px}
+  }
+  @media (max-width:720px){
+    header{padding:14px 14px 10px;align-items:flex-start;flex-direction:column}
+    main{padding:0 14px 14px;grid-template-columns:1fr;grid-template-rows:auto minmax(500px,1fr)}
+    .metals{flex-direction:row;overflow:auto}
+    .metal-btn{min-width:135px}
+    footer{padding:0 14px 14px;display:block}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Group 1: why reactivity increases</h1>
+      <div class="subtitle">Pull the outer electron away. Compare how strongly each atom holds it.</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel metals" id="metalButtons" aria-label="Choose an alkali metal"></section>
+
+    <section class="panel canvas-panel">
+      <div class="canvas-top">
+        <button class="control" id="innerToggle" type="button">Hide inner electrons</button>
+        <button class="control" id="resetBtn" type="button">Reset electron</button>
+        <span class="pill" id="statePill">Neutral atom</span>
+      </div>
+      <canvas id="atomCanvas"></canvas>
+      <div class="canvas-bottom">
+        <div class="prompt" id="prompt">Drag the bright outer electron away from the nucleus</div>
+      </div>
+    </section>
+
+
+  </main>
+
+  <footer>
+    <div class="key"><span><i class="dot outer"></i>outer electron</span><span><i class="dot inner"></i>inner electrons</span><span><i class="dot nucleus"></i>nucleus</span></div>
+    <div>Bar lengths are deliberately exaggerated to make the Group 1 trend easy to see.</div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const metals = [
+    {symbol:'Li', name:'Lithium',   period:2, shells:[2,1],            ie:520.2, bar:100, pull:220, follow:0.34},
+    {symbol:'Na', name:'Sodium',    period:3, shells:[2,8,1],          ie:495.8, bar:80,  pull:175, follow:0.42},
+    {symbol:'K',  name:'Potassium', period:4, shells:[2,8,8,1],        ie:418.8, bar:59,  pull:125, follow:0.53},
+    {symbol:'Rb', name:'Rubidium',  period:5, shells:[2,8,18,8,1],     ie:403.0, bar:42,  pull:92,  follow:0.63},
+    {symbol:'Cs', name:'Caesium',   period:6, shells:[2,8,18,18,8,1],  ie:375.7, bar:27,  pull:64,  follow:0.74}
+  ];
+
+  const canvas = document.getElementById('atomCanvas');
+  const ctx = canvas.getContext('2d');
+  const buttonsEl = document.getElementById('metalButtons');
+  const innerToggle = document.getElementById('innerToggle');
+  const resetBtn = document.getElementById('resetBtn');
+  const statePill = document.getElementById('statePill');
+  const promptEl = document.getElementById('prompt');
+
+  let selected = 0;
+  let showInner = true;
+  let dragging = false;
+  let ionised = false;
+  let returning = false;
+  let pointer = {x:0,y:0};
+  let electron = {x:0,y:0,vx:0,vy:0};
+  let home = {x:0,y:0,r:0,angle:-0.52};
+  let center = {x:0,y:0};
+  let scale = 1;
+  let lastT = performance.now();
+  let escapedAt = 0;
+  let liveEnergyProgress = 0;
+
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const lerp=(a,b,t)=>a+(b-a)*t;
+
+  function ionNorm(m){
+    const min=metals[metals.length-1].ie, max=metals[0].ie;
+    return (m.ie-min)/(max-min); // Li=1, Cs=0
+  }
+
+  function buildButtons(){
+    buttonsEl.innerHTML='';
+    metals.forEach((m,i)=>{
+      const b=document.createElement('button');
+      b.className='metal-btn'+(i===selected?' active':'')+(i===selected && ionised?' ionised':'');
+      const fill=(i===selected ? Math.round(liveEnergyProgress*100) : 0);
+      b.innerHTML=`<div class="metal-row"><div><div class="symbol">${m.symbol}</div><div class="name">${m.name}</div></div></div><div class="label-energy-slot"><div class="label-energy-track" style="width:${m.bar}%"><span class="label-energy-fill" style="width:${fill}%"></span></div></div>`;
+      b.addEventListener('click',()=>selectMetal(i));
+      buttonsEl.appendChild(b);
+    });
+  }
+
+  function selectMetal(i){
+    selected=i; ionised=false; dragging=false; returning=false; escapedAt=0; liveEnergyProgress=0;
+    buildButtons(); updateText(); layoutAtom(true);
+  }
+
+  function resetElectron(){
+    ionised=false; dragging=false; returning=false; escapedAt=0; liveEnergyProgress=0;
+    buildButtons(); layoutAtom(true); updateText();
+  }
+
+  function updateLiveEnergy(){
+    const m=metals[selected];
+    const b=buttonsEl.children[selected];
+    if(!b) return;
+    const fill=b.querySelector('.label-energy-fill');
+    if(fill) fill.style.width=`${Math.round(liveEnergyProgress*100)}%`;
+    b.classList.toggle('ionised',ionised);
+
+    if(ionised || liveEnergyProgress>=1){
+      promptEl.textContent=`Electron released — ${m.symbol}⁺ formed`;
+    } else if(liveEnergyProgress>=0.78){
+      promptEl.textContent='You just need a bit more energy to release the electron!';
+    } else if(liveEnergyProgress>0){
+      promptEl.textContent='Keep pulling — the bar shows how much energy you have supplied';
+    } else {
+      promptEl.textContent='Drag the bright outer electron away from the nucleus';
+    }
+  }
+
+  function updateText(){
+    const m=metals[selected];
+    statePill.textContent = ionised ? `${m.symbol}⁺ ion formed` : 'Neutral atom';
+    updateLiveEnergy();
+  }
+
+  function resize(){
+    const rect=canvas.getBoundingClientRect();
+    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    canvas.width=Math.round(rect.width*dpr);
+    canvas.height=Math.round(rect.height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    scale=dpr;
+    center={x:rect.width*0.50,y:rect.height*0.38};
+    layoutAtom(true);
+  }
+
+  function shellRadius(shellIndex,totalShells){
+    const rect=canvas.getBoundingClientRect();
+    // Keep the inner shell well clear of the nucleus, then space shells evenly.
+    // The spacing is intentionally generous so atom size increases are obvious down Group 1.
+    const firstShell=56;
+    const maxOuter=Math.min(rect.width*0.39, rect.height*0.42, 255);
+    const spacing=(maxOuter-firstShell)/5;
+    return firstShell+(shellIndex-1)*spacing;
+  }
+
+  function layoutAtom(force=false){
+    const m=metals[selected];
+    const r=shellRadius(m.shells.length,m.shells.length);
+    home.r=r;
+    home.x=center.x+Math.cos(home.angle)*r;
+    home.y=center.y+Math.sin(home.angle)*r;
+    if(force || (!dragging && !returning && !ionised)){
+      electron.x=home.x; electron.y=home.y; electron.vx=0; electron.vy=0;
+    }
+  }
+
+  function draw(){
+    const rect=canvas.getBoundingClientRect();
+    ctx.clearRect(0,0,rect.width,rect.height);
+    drawBackdrop(rect);
+    drawAtom();
+    if(dragging && !ionised) drawTension();
+  }
+
+  function drawBackdrop(rect){
+    ctx.save();
+    const g=ctx.createRadialGradient(center.x,center.y,20,center.x,center.y,Math.min(rect.width,rect.height)*.55);
+    g.addColorStop(0,'rgba(37,99,235,.035)');
+    g.addColorStop(1,'rgba(37,99,235,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,rect.width,rect.height);
+    ctx.restore();
+  }
+
+  function drawAtom(){
+    const m=metals[selected];
+    const shellCount = ionised ? m.shells.length-1 : m.shells.length;
+    const shellConfig = ionised ? m.shells.slice(0,-1) : m.shells;
+
+    // shell rings
+    ctx.save();
+    for(let s=1;s<=shellCount;s++){
+      const r=shellRadius(s,shellCount);
+      ctx.beginPath();ctx.arc(center.x,center.y,r,0,Math.PI*2);
+      ctx.strokeStyle=s===shellCount && !ionised ? 'rgba(37,99,235,.34)' : 'rgba(71,85,105,.26)';
+      ctx.lineWidth=s===shellCount && !ionised ? 2 : 1.25;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // inner electrons
+    if(showInner){
+      for(let s=1;s<=shellConfig.length;s++){
+        const count=shellConfig[s-1];
+        const isOuterNeutral=!ionised && s===shellConfig.length;
+        if(isOuterNeutral) continue;
+        drawShellElectrons(s,count);
+      }
+    }
+
+    // nucleus
+    const nr=30;
+    const ng=ctx.createRadialGradient(center.x-8,center.y-8,4,center.x,center.y,nr);
+    ng.addColorStop(0,'#d95a52');ng.addColorStop(1,'#a62922');
+    ctx.beginPath();ctx.arc(center.x,center.y,nr,0,Math.PI*2);ctx.fillStyle=ng;ctx.fill();
+    ctx.beginPath();ctx.arc(center.x,center.y,nr,0,Math.PI*2);ctx.strokeStyle='rgba(116,25,21,.28)';ctx.lineWidth=1.2;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='800 18px Inter, system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(ionised?`${m.symbol}⁺`:m.symbol,center.x,center.y+1);
+
+    // outer electron or escaped electron
+    if(!ionised || (escapedAt && performance.now()-escapedAt<1300)) drawOuterElectron();
+  }
+
+  function drawShellElectrons(shellIndex,count){
+    const r=shellRadius(shellIndex,metals[selected].shells.length);
+
+    // GCSE shell convention: an 8-electron shell is shown as four pairs
+    // centred at the top, right, bottom and left of the shell.
+    if(count===8){
+      const pairCentres=[-Math.PI/2, 0, Math.PI/2, Math.PI];
+      const pairOffset=9/r; // keeps paired electrons a clear, consistent distance apart
+      pairCentres.forEach(a=>{
+        [a-pairOffset,a+pairOffset].forEach(angle=>{
+          drawElectron(center.x+Math.cos(angle)*r,center.y+Math.sin(angle)*r,false,6.8);
+        });
+      });
+      return;
+    }
+
+    // The first shell's two electrons sit opposite one another.
+    if(count===2){
+      [-Math.PI/2, Math.PI/2].forEach(a=>{
+        drawElectron(center.x+Math.cos(a)*r,center.y+Math.sin(a)*r,false,6.8);
+      });
+      return;
+    }
+
+    // Larger filled shells are distributed evenly to keep the diagram legible.
+    const offset = shellIndex % 2 === 0 ? -Math.PI/2 + Math.PI/10 : -Math.PI/2;
+    for(let i=0;i<count;i++){
+      const a=offset+(Math.PI*2*i/count);
+      drawElectron(center.x+Math.cos(a)*r,center.y+Math.sin(a)*r,false,6.8);
+    }
+  }
+
+  function drawElectron(x,y,outer=false,r=7){
+    ctx.save();
+    if(outer){
+      ctx.shadowColor='rgba(37,99,235,.48)';
+      ctx.shadowBlur=14;
+      ctx.beginPath();
+      ctx.arc(x,y,r+5,0,Math.PI*2);
+      ctx.fillStyle='rgba(37,99,235,.10)';
+      ctx.fill();
+    }
+    ctx.shadowBlur=0;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=outer?'#2563eb':'#64748b';
+    ctx.fill();
+
+    // Clear electron symbol: all electrons look like the same particle.
+    ctx.fillStyle='#ffffff';
+    ctx.font=`800 ${outer?12:10}px Inter, system-ui, sans-serif`;
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText('−',x,y-0.4);
+    ctx.restore();
+  }
+
+  function drawOuterElectron(){
+    drawElectron(electron.x,electron.y,true,9);
+  }
+
+  function drawTension(){
+    const m=metals[selected];
+    const dx=electron.x-center.x, dy=electron.y-center.y;
+    const r=Math.hypot(dx,dy);
+    const releaseCursorR=home.r+m.pull;
+    const cursorR=pointer ? Math.hypot(pointer.x-center.x,pointer.y-center.y) : r;
+    const energyProgress=clamp((cursorR-home.r)/m.pull,0,1);
+    liveEnergyProgress = energyProgress;
+    updateLiveEnergy();
+
+    ctx.save();
+    ctx.setLineDash([4,5]);
+    ctx.beginPath();ctx.moveTo(center.x,center.y);ctx.lineTo(electron.x,electron.y);
+    ctx.strokeStyle=`rgba(37,99,235,${lerp(.15,.55,energyProgress)})`;
+    ctx.lineWidth=1.5;ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function escapeRadius(m){
+    return home.r + m.pull * m.follow;
+  }
+
+  function pointerPos(ev){
+    const r=canvas.getBoundingClientRect();
+    return {x:ev.clientX-r.left,y:ev.clientY-r.top};
+  }
+
+  canvas.addEventListener('pointerdown',ev=>{
+    if(ionised) return;
+    const p=pointerPos(ev);const d=Math.hypot(p.x-electron.x,p.y-electron.y);
+    if(d<30){
+      dragging=true;returning=false;pointer=p;canvas.setPointerCapture(ev.pointerId);canvas.style.cursor='grabbing';
+    }
+  });
+
+  canvas.addEventListener('pointermove',ev=>{
+    const p=pointerPos(ev);
+    if(!dragging){
+      canvas.style.cursor=Math.hypot(p.x-electron.x,p.y-electron.y)<30 && !ionised?'grab':'default';
+      return;
+    }
+    pointer=p;
+    const m=metals[selected];
+    let dx=p.x-center.x,dy=p.y-center.y;let pr=Math.max(1,Math.hypot(dx,dy));
+    const ux=dx/pr,uy=dy/pr;
+    // Deliberately exaggerated teaching model: lower Group 1 atoms follow the pull more readily.
+    const follow=m.follow;
+    const requestedExtra=Math.max(0,pr-home.r);
+    const actualR=home.r+requestedExtra*follow;
+    electron.x=center.x+ux*actualR;electron.y=center.y+uy*actualR;
+
+    // If the cursor is pulled far enough beyond the threshold, let the electron go.
+    const releaseCursorR = home.r + m.pull;
+    if(pr>releaseCursorR){
+      const speed=250 + (1-m.follow)*90;
+      electron.vx=ux*speed;electron.vy=uy*speed;
+      liveEnergyProgress = 1;
+      ionised=true;dragging=false;escapedAt=performance.now();canvas.style.cursor='default';updateText();
+    }
+  });
+
+  function endDrag(ev){
+    if(!dragging) return;
+    dragging=false;canvas.style.cursor='default';
+    const m=metals[selected];
+    const r=Math.hypot(electron.x-center.x,electron.y-center.y);
+    if(r>=escapeRadius(m)){
+      const ux=(electron.x-center.x)/r,uy=(electron.y-center.y)/r;
+      const speed=250+(1-m.follow)*90;
+      electron.vx=ux*speed;electron.vy=uy*speed;liveEnergyProgress=1;ionised=true;escapedAt=performance.now();updateText();
+    } else {
+      returning=true;
+    }
+    try{canvas.releasePointerCapture(ev.pointerId)}catch(e){}
+  }
+  canvas.addEventListener('pointerup',endDrag);
+  canvas.addEventListener('pointercancel',endDrag);
+
+  innerToggle.addEventListener('click',()=>{
+    showInner=!showInner;
+    innerToggle.textContent=showInner?'Hide inner electrons':'Show inner electrons';
+  });
+  resetBtn.addEventListener('click',resetElectron);
+
+  function animate(t){
+    const dt=Math.min(.033,(t-lastT)/1000);lastT=t;
+    if(returning && !ionised){
+      liveEnergyProgress *= Math.exp(-6.5*dt);
+      const m=metals[selected];
+      const stiffness=9 + (1-m.follow)*28; // lithium snaps back much more strongly
+      const damping=Math.exp(-7.5*dt);
+      const ax=(home.x-electron.x)*stiffness, ay=(home.y-electron.y)*stiffness;
+      electron.vx=(electron.vx+ax*dt)*damping;electron.vy=(electron.vy+ay*dt)*damping;
+      electron.x+=electron.vx*dt;electron.y+=electron.vy*dt;
+      if(Math.hypot(electron.x-home.x,electron.y-home.y)<.6 && Math.hypot(electron.vx,electron.vy)<3){
+        electron.x=home.x;electron.y=home.y;electron.vx=electron.vy=0;returning=false;
+      }
+    }
+    if(!dragging && !returning && !ionised && liveEnergyProgress !== 0){
+      liveEnergyProgress = 0;
+    }
+    updateLiveEnergy();
+    if(ionised && escapedAt && t-escapedAt<1300){
+      electron.x+=electron.vx*dt;electron.y+=electron.vy*dt;
+      electron.vx*=1.002;electron.vy*=1.002;
+    }
+    draw();requestAnimationFrame(animate);
+  }
+
+  window.addEventListener('resize',resize);
+  buildButtons();updateText();resize();requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

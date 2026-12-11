@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Combustion Particle Sim (Chain Reaction Feel)</title>
+<style>
+  :root { --bg:#0b0f14; --panel:#111823; --text:#e8eef7; --muted:#a9b4c2; --line:#243244; }
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+  .wrap{display:grid;grid-template-columns: 320px 1fr; gap:14px; padding:14px; box-sizing:border-box; height:100vh;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px;}
+  h1{font-size:16px;margin:0 0 10px 0; font-weight:700;}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:10px 0;}
+  .row label{font-size:13px;color:var(--muted);}
+  input[type="range"]{width:160px;}
+  button{background:#1c2a3c;border:1px solid #2a3b55;color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer;}
+  button:hover{filter:brightness(1.08);}
+  .small{font-size:12px;color:var(--muted); line-height:1.35;}
+  .stats{font-size:13px; line-height:1.55;}
+  .stats b{color:var(--text);}
+  canvas{width:100%; height:100%; background:#e8eef7; border:1px solid var(--line); border-radius:12px;}
+  .pill{display:inline-block; padding:2px 8px; border:1px solid var(--line); border-radius:999px; font-size:12px; color:var(--muted);}
+  .topline{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <div class="topline">
+      <h1>Combustion particles</h1>
+      <span class="pill">chain reaction</span>
+    </div>
+
+    <div class="row">
+      <label for="air">Air availability (O₂)</label>
+      <input id="air" type="range" min="0" max="100" value="70" />
+    </div>
+
+    <div class="row">
+      <label for="temp">Temperature (baseline)</label>
+      <input id="temp" type="range" min="0" max="100" value="0" />
+    </div>
+
+    <div class="row">
+      <button id="spark">Spark / Ignite</button>
+      <button id="reset">Reset</button>
+    </div>
+
+    <div class="row">
+      <label for="labels">Show molecule labels</label>
+      <input id="labels" type="checkbox" />
+    </div>
+
+    <div class="small">
+      Rules:<br>
+      • Complete: <b>CH₄ + 2 O₂ → CO₂ + 2 H₂O</b><br>
+      • Incomplete only when air ≤ 1/3: <b>CH₄ + O₂ → C + 2 H₂O</b><br>
+      Thermometer is 0–2000. Reactions create a short-lived <b>reactivity boost</b> to feel like a chain reaction.
+    </div>
+
+    <hr style="border:0;border-top:1px solid var(--line); margin:12px 0;">
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="panel" style="padding:10px;">
+    <canvas id="c"></canvas>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Canvas setup ----------
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+
+  // ---------- UI ----------
+  const airSlider = document.getElementById('air');
+  const tempSlider = document.getElementById('temp');
+  const sparkBtn = document.getElementById('spark');
+  const resetBtn = document.getElementById('reset');
+  const labelsChk = document.getElementById('labels');
+  const statsDiv = document.getElementById('stats');
+
+  // ---------- Constants ----------
+  const TH = { stripW: 84, pad: 10, tubeW: 18, tubeH: 260 };
+  const THERMO_MAX = 2000;
+
+  // ---------- Visual atom spec ----------
+  const ATOM = {
+    C: { fill: '#000000', text: '#ffffff' },
+    O: { fill: '#e13b3b', text: null },
+    H: { fill: '#f3f3f3', text: '#111111' }
+  };
+
+  // ---------- Molecule definitions ----------
+  const MOLECULES = {
+    CH4: {
+      name: 'CH₄',
+      atoms: [
+        { el:'C', x: 0,  y: 0,  r: 8 },
+        { el:'H', x: 14, y: 0,  r: 6 },
+        { el:'H', x:-14, y: 0,  r: 6 },
+        { el:'H', x: 0,  y: 14, r: 6 },
+        { el:'H', x: 0,  y:-14, r: 6 },
+      ],
+      radius: 22
+    },
+    O2: {
+      name: 'O₂',
+      atoms: [
+        { el:'O', x:-8, y:0, r:7 },
+        { el:'O', x: 8, y:0, r:7 }
+      ],
+      radius: 18
+    },
+    CO2: {
+      name: 'CO₂',
+      atoms: [
+        { el:'O', x:-16, y:0, r:7 },
+        { el:'C', x:  0, y:0, r:8 },
+        { el:'O', x: 16, y:0, r:7 }
+      ],
+      radius: 26
+    },
+    H2O: {
+      name: 'H₂O',
+      atoms: [
+        { el:'O', x:0,  y:0,  r:7 },
+        { el:'H', x:12, y:7,  r:6 },
+        { el:'H', x:-12,y:7,  r:6 }
+      ],
+      radius: 20
+    },
+    C: {
+      name: 'C',
+      atoms: [{ el:'C', x:0, y:0, r:8 }],
+      radius: 12
+    }
+  };
+
+  // ---------- Simulation state ----------
+  const world = {
+    w: 0, h: 0,
+    simW: 0, simH: 0,
+    molecules: [],
+    ignition: false,
+
+    temperature: 0, // 0..THERMO_MAX
+    heat: 0,        // arbitrary
+
+    // NEW: short-lived reactivity boost to create “chain reaction” feel
+    reactivity: 0,  // 0..1-ish, spikes on each reaction and decays fast
+
+    targetO2: 0,
+    lastTime: performance.now(),
+
+    flashes: [],
+    globalFlash: 0,
+    shake: 0
+  };
+
+  // ---------- Tuning knobs (chain reaction) ----------
+  // Heat per reaction
+  const HEAT_PER_COMPLETE = 10.0;
+  const HEAT_PER_INCOMPLETE = 6.0;
+
+  // How heat turns into temperature (higher than before to avoid sluggishness)
+  const HEAT_TO_TEMP_GAIN = 0.0060;
+
+  // Cooling of stored heat (keeps it from staying pinned)
+  const HEAT_COOL_PER_SEC = 0.85;
+
+  // Thermometer responsiveness
+  const TEMP_SMOOTH_RATE = 3.2;
+
+  // Reactivity decay (fast so it feels like a burst)
+  const REACTIVITY_DECAY_PER_SEC = 2.8;
+
+  // “Blast” effect after reaction (kicks nearby molecules -> more collisions)
+  const BLAST_RADIUS = 130;
+  const BLAST_STRENGTH = 220;
+
+  // ---------- Utility ----------
+  const rand = (a,b) => a + Math.random()*(b-a);
+  const clamp = (v,a,b) => Math.max(a, Math.min(b,v));
+
+  function countByType() {
+    const c = { CH4:0, O2:0, CO2:0, H2O:0, C:0 };
+    for (const m of world.molecules) c[m.type] = (c[m.type]||0)+1;
+    return c;
+  }
+  function airAvailabilityFraction(){ return Number(airSlider.value) / 100; }
+
+  function addFlash(x,y,strength=1){
+    world.flashes.push({ x, y, age:0, duration:0.50, strength });
+    world.globalFlash = clamp(world.globalFlash + 1.05*strength, 0, 1);
+    world.shake = clamp(world.shake + 0.70*strength, 0, 1);
+  }
+
+  function addHeat(amount){ world.heat += amount; }
+
+  function addReactivity(amount){
+    // each reaction makes the next ones more likely for a short time
+    world.reactivity = clamp(world.reactivity + amount, 0, 1.2);
+  }
+
+  function blast(x,y){
+    for (const m of world.molecules){
+      const dx = m.x - x, dy = m.y - y;
+      const d2 = dx*dx + dy*dy;
+      if (d2 < BLAST_RADIUS*BLAST_RADIUS && d2 > 1){
+        const d = Math.sqrt(d2);
+        const k = (1 - d/BLAST_RADIUS);
+        const nx = dx/d, ny = dy/d;
+        m.vx += nx * BLAST_STRENGTH * k;
+        m.vy += ny * BLAST_STRENGTH * k;
+      }
+    }
+  }
+
+  class Molecule {
+    constructor(type, x, y, vx, vy, angle=rand(0,Math.PI*2), spin=rand(-1,1)) {
+      this.type = type;
+      this.def = MOLECULES[type];
+      this.x = x; this.y = y;
+      this.vx = vx; this.vy = vy;
+      this.angle = angle;
+      this.spin = spin * 0.6;
+      this.r = this.def.radius;
+    }
+  }
+
+  // ---------- Init / Reset ----------
+  function reset() {
+    resize();
+    const rect = canvas.getBoundingClientRect();
+    world.w = rect.width;
+    world.h = rect.height;
+
+    world.simW = Math.max(50, world.w - TH.stripW);
+    world.simH = world.h;
+
+    world.molecules.length = 0;
+    world.ignition = false;
+
+    world.temperature = 0;
+    world.heat = 0;
+    world.reactivity = 0;
+
+    tempSlider.value = "0";
+    world.flashes.length = 0;
+    world.globalFlash = 0;
+    world.shake = 0;
+
+    // more methane
+    const fuelCount = 30;
+    for (let i=0;i<fuelCount;i++){
+      world.molecules.push(new Molecule(
+        'CH4',
+        rand(60, world.simW-60),
+        rand(60, world.simH-60),
+        rand(-45,45),
+        rand(-45,45)
+      ));
+    }
+
+    setTargetO2FromSlider();
+    seedO2ToTarget(true);
+  }
+
+  function setTargetO2FromSlider(){
+    const area = world.simW * world.simH;
+    const base = area / 26000;
+    const v = Number(airSlider.value);
+    world.targetO2 = Math.round(base * (0.2 + 2.2*(v/100)));
+  }
+
+  function seedO2ToTarget(instant=false){
+    const counts = countByType();
+    const need = world.targetO2 - (counts.O2||0);
+    if (need > 0) {
+      const add = instant ? need : Math.min(2, need);
+      for (let i=0;i<add;i++){
+        world.molecules.push(new Molecule(
+          'O2',
+          rand(40, world.simW-40),
+          rand(40, world.simH-40),
+          rand(-70,70),
+          rand(-70,70)
+        ));
+      }
+    } else if (need < 0) {
+      const removeN = instant ? -need : Math.min(2, -need);
+      let removed = 0;
+      for (let i=world.molecules.length-1; i>=0 && removed<removeN; i--){
+        if (world.molecules[i].type === 'O2') { world.molecules.splice(i,1); removed++; }
+      }
+    }
+  }
+
+  // ---------- Physics ----------
+  function step(dt){
+    // cool stored heat + reactivity
+    world.heat = Math.max(0, world.heat - HEAT_COOL_PER_SEC * dt);
+    world.reactivity = Math.max(0, world.reactivity - REACTIVITY_DECAY_PER_SEC * dt);
+
+    // Baseline slider maps 0..100 -> 0..THERMO_MAX
+    const baseTemp = (Number(tempSlider.value)/100) * THERMO_MAX;
+
+    // Heat contribution
+    const heatTemp = clamp(world.heat * HEAT_TO_TEMP_GAIN * THERMO_MAX, 0, THERMO_MAX);
+    const targetTemp = clamp(baseTemp + heatTemp, 0, THERMO_MAX);
+
+    // smooth thermometer toward target
+    world.temperature += (targetTemp - world.temperature) * clamp(dt*TEMP_SMOOTH_RATE, 0, 1);
+
+    // decay visuals
+    world.globalFlash = Math.max(0, world.globalFlash - dt*2.2);
+    world.shake = Math.max(0, world.shake - dt*3.0);
+    for (let i=world.flashes.length-1; i>=0; i--){
+      const f = world.flashes[i];
+      f.age += dt;
+      if (f.age >= f.duration) world.flashes.splice(i,1);
+    }
+
+    setTargetO2FromSlider();
+    seedO2ToTarget(false);
+
+    // speed based on temp + a bit from reactivity (bursty)
+    const tempFrac = clamp(world.temperature / THERMO_MAX, 0, 1);
+    const speedMult = 0.55 + tempFrac * 1.55 + world.reactivity * 0.55;
+
+    for (const m of world.molecules){
+      m.angle += m.spin * dt;
+      m.x += m.vx * dt * speedMult;
+      m.y += m.vy * dt * speedMult;
+
+      if (m.x < m.r) { m.x = m.r; m.vx = Math.abs(m.vx); }
+      if (m.x > world.simW - m.r) { m.x = world.simW - m.r; m.vx = -Math.abs(m.vx); }
+      if (m.y < m.r) { m.y = m.r; m.vy = Math.abs(m.vy); }
+      if (m.y > world.simH - m.r) { m.y = world.simH - m.r; m.vy = -Math.abs(m.vy); }
+    }
+
+    for (let i=0; i<world.molecules.length; i++){
+      for (let j=i+1; j<world.molecules.length; j++){
+        const a = world.molecules[i], b = world.molecules[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist2 = dx*dx + dy*dy;
+        const rr = (a.r + b.r);
+        if (dist2 <= rr*rr){
+          const dist = Math.max(0.0001, Math.sqrt(dist2));
+          const nx = dx / dist, ny = dy / dist;
+
+          const overlap = rr - dist;
+          a.x -= nx * overlap * 0.5;
+          a.y -= ny * overlap * 0.5;
+          b.x += nx * overlap * 0.5;
+          b.y += ny * overlap * 0.5;
+
+          const relvx = b.vx - a.vx, relvy = b.vy - a.vy;
+          const relAlongN = relvx*nx + relvy*ny;
+          if (relAlongN < 0) {
+            const impulse = -relAlongN;
+            a.vx -= impulse * nx;
+            a.vy -= impulse * ny;
+            b.vx += impulse * nx;
+            b.vy += impulse * ny;
+          }
+
+          if (world.ignition && world.temperature > (0.01*THERMO_MAX)) {
+            tryReactionOnCollision(i, j);
+          }
+        }
+      }
+    }
+  }
+
+  function tryReactionOnCollision(i, j){
+    const A = world.molecules[i], B = world.molecules[j];
+    let chIdx = -1, oIdx = -1;
+    if (A.type === 'CH4' && B.type === 'O2') { chIdx = i; oIdx = j; }
+    else if (A.type === 'O2' && B.type === 'CH4') { chIdx = j; oIdx = i; }
+    else return;
+
+    const tempFrac = clamp(world.temperature / THERMO_MAX, 0, 1);
+
+    // CHAIN REACTION: probability gets a large temporary lift from world.reactivity
+    // so early reactions “cascade” for a short burst.
+    const pBase = 0.015 + 0.20 * tempFrac;
+    const pChain = 0.35 * world.reactivity;     // big, but short-lived
+    const p = clamp(pBase + pChain, 0, 0.70);
+
+    if (Math.random() > p) return;
+
+    const ch = world.molecules[chIdx];
+
+    const allowIncomplete = airAvailabilityFraction() <= (1/3);
+
+    const searchR = 70;
+    let extraO2Index = -1;
+    for (let k=0; k<world.molecules.length; k++){
+      if (k===oIdx || k===chIdx) continue;
+      const m = world.molecules[k];
+      if (m.type !== 'O2') continue;
+      const dx = m.x - ch.x, dy = m.y - ch.y;
+      if (dx*dx + dy*dy < searchR*searchR) { extraO2Index = k; break; }
+    }
+
+    if (extraO2Index !== -1) {
+      doCompleteCombustion(chIdx, oIdx, extraO2Index);
+    } else {
+      if (allowIncomplete) doIncompleteCombustion(chIdx, oIdx);
+    }
+  }
+
+  function removeIndices(indices){
+    indices.sort((a,b)=>b-a);
+    for (const idx of indices) world.molecules.splice(idx,1);
+  }
+
+  function addMolecule(type, x, y, baseVx, baseVy){
+    world.molecules.push(new Molecule(
+      type,
+      clamp(x + rand(-10,10), 30, world.simW-30),
+      clamp(y + rand(-10,10), 30, world.simH-30),
+      baseVx + rand(-25,25),
+      baseVy + rand(-25,25)
+    ));
+  }
+
+  function doCompleteCombustion(chIdx, o1Idx, o2Idx){
+    const ch = world.molecules[chIdx];
+    const v = { vx: ch.vx, vy: ch.vy };
+    const x = ch.x, y = ch.y;
+
+    removeIndices([chIdx, o1Idx, o2Idx]);
+
+    addMolecule('CO2', x, y, v.vx, v.vy);
+    addMolecule('H2O', x+18, y-8, v.vx, v.vy);
+    addMolecule('H2O', x-18, y+8, v.vx, v.vy);
+
+    addFlash(x, y, 1.35);
+    addHeat(HEAT_PER_COMPLETE);
+
+    // key “chain reaction” bits:
+    addReactivity(0.40);
+    blast(x, y);
+  }
+
+  function doIncompleteCombustion(chIdx, oIdx){
+    const ch = world.molecules[chIdx];
+    const v = { vx: ch.vx, vy: ch.vy };
+    const x = ch.x, y = ch.y;
+
+    removeIndices([chIdx, oIdx]);
+
+    addMolecule('C', x, y, v.vx, v.vy);
+    addMolecule('H2O', x+16, y-6, v.vx, v.vy);
+    addMolecule('H2O', x-16, y+6, v.vx, v.vy);
+
+    addFlash(x, y, 1.05);
+    addHeat(HEAT_PER_INCOMPLETE);
+
+    addReactivity(0.28);
+    blast(x, y);
+  }
+
+  // ---------- Rendering ----------
+  function draw(){
+    const shakePx = 10 * world.shake;
+    const sx = (Math.random()-0.5) * shakePx;
+    const sy = (Math.random()-0.5) * shakePx;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    ctx.fillStyle = '#e8eef7';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // divider
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(world.simW, 0);
+    ctx.lineTo(world.simW, world.h);
+    ctx.stroke();
+    ctx.restore();
+
+    const showLabels = labelsChk.checked;
+
+    // flashes
+    for (const f of world.flashes){
+      const t = f.age / f.duration;
+      const ease = 1 - t;
+      const r = 35 + 240 * t * f.strength;
+
+      const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+      grad.addColorStop(0, `rgba(255,255,255,${0.98*ease})`);
+      grad.addColorStop(0.12, `rgba(255,245,210,${0.90*ease})`);
+      grad.addColorStop(0.35, `rgba(255,190,70,${0.75*ease})`);
+      grad.addColorStop(1, `rgba(255,120,20,0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, r, 0, Math.PI*2);
+      ctx.fill();
+
+      // rays
+      ctx.save();
+      ctx.globalAlpha = 0.70*ease;
+      ctx.strokeStyle = '#ff9a1f';
+      ctx.lineWidth = 2;
+      const rays = 16;
+      const rayLen = (90 + 170*t) * f.strength;
+      for (let k=0;k<rays;k++){
+        const ang = (k/rays) * Math.PI*2 + t*2.2;
+        const x1 = f.x + Math.cos(ang) * (20 + 10*t);
+        const y1 = f.y + Math.sin(ang) * (20 + 10*t);
+        const x2 = f.x + Math.cos(ang) * rayLen;
+        const y2 = f.y + Math.sin(ang) * rayLen;
+        ctx.beginPath();
+        ctx.moveTo(x1,y1);
+        ctx.lineTo(x2,y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // molecules
+    for (const m of world.molecules){
+      drawMolecule(m, showLabels);
+    }
+
+    // global flash overlay
+    if (world.globalFlash > 0.001){
+      ctx.save();
+      ctx.globalAlpha = 0.88 * world.globalFlash;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.restore();
+    }
+
+    drawThermometer();
+
+    // status
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = '#111';
+    ctx.font = '12px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    const msg = world.ignition
+      ? `Ignited • Temperature ${Math.round(world.temperature)} / ${THERMO_MAX}`
+      : `Not ignited • Temperature ${Math.round(world.temperature)} / ${THERMO_MAX}`;
+    ctx.fillText(msg, 14, 18);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawMolecule(m, showLabel){
+    const { atoms } = m.def;
+
+    const heatFrac = clamp(world.temperature / THERMO_MAX, 0, 1);
+    if (world.ignition && heatFrac > 0.2) {
+      ctx.save();
+      ctx.globalAlpha = 0.06 + 0.12*heatFrac;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r*1.15, 0, Math.PI*2);
+      ctx.fillStyle = '#ffcc66';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const ca = Math.cos(m.angle), sa = Math.sin(m.angle);
+
+    for (const a of atoms){
+      const rx = a.x * ca - a.y * sa;
+      const ry = a.x * sa + a.y * ca;
+      const px = m.x + rx;
+      const py = m.y + ry;
+
+      const spec = ATOM[a.el];
+
+      ctx.beginPath();
+      ctx.arc(px, py, a.r, 0, Math.PI*2);
+      ctx.fillStyle = spec.fill;
+      ctx.fill();
+
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+      ctx.stroke();
+
+      if (a.el === 'C') {
+        ctx.save();
+        ctx.fillStyle = ATOM.C.text;
+        ctx.font = 'bold 10px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('C', px, py+0.5);
+        ctx.restore();
+      }
+    }
+
+    if (showLabel) {
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = '#111';
+      ctx.font = '11px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(m.def.name, m.x, m.y + m.r + 2);
+      ctx.restore();
+    }
+  }
+
+  function drawThermometer(){
+    const x0 = world.simW + TH.pad;
+    const stripW = TH.stripW - TH.pad*2;
+
+    const bulbR = 16;
+    const tubeW = TH.tubeW;
+    const tubeH = Math.min(TH.tubeH, world.h - 70);
+    const tubeX = x0 + Math.floor((stripW - tubeW)/2);
+    const tubeY = Math.floor((world.h - tubeH)/2) - 10;
+
+    const bulbX = x0 + Math.floor(stripW/2);
+    const bulbY = tubeY + tubeH + bulbR - 2;
+
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(world.simW, 0, TH.stripW, world.h);
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = '#111';
+    ctx.font = '12px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Thermometer', world.simW + TH.stripW/2, tubeY - 22);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 2;
+    roundRect(tubeX, tubeY, tubeW, tubeH, 9, false, true);
+    ctx.beginPath();
+    ctx.arc(bulbX, bulbY, bulbR, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+
+    const frac = clamp(world.temperature / THERMO_MAX, 0, 1);
+    const fillH = Math.max(0, Math.floor(tubeH * frac));
+    const fillY = tubeY + tubeH - fillH;
+
+    const r = Math.round(170 + 85*frac);
+    const g = Math.round(40  + 30*(1-frac));
+    const b = Math.round(40  + 40*(1-frac));
+    const fillCol = `rgb(${r},${g},${b})`;
+
+    ctx.save();
+    ctx.fillStyle = fillCol;
+    roundRect(tubeX+2, fillY, tubeW-4, fillH, 7, true, false);
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = fillCol;
+    ctx.beginPath();
+    ctx.arc(bulbX, bulbY, bulbR-2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // ticks 0..2000 step 400
+    ctx.save();
+    ctx.strokeStyle = '#111';
+    ctx.fillStyle = '#111';
+    ctx.lineWidth = 1.5;
+    ctx.font = '11px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const ticks = [0,400,800,1200,1600,2000];
+    for (const t of ticks){
+      const ty = tubeY + tubeH - (t/THERMO_MAX)*tubeH;
+      const tx1 = tubeX + tubeW + 6;
+      const tx2 = tx1 + (t%800===0 ? 10 : 6);
+      ctx.beginPath();
+      ctx.moveTo(tx1, ty);
+      ctx.lineTo(tx2, ty);
+      ctx.stroke();
+      ctx.fillText(String(t), tx2 + 4, ty);
+    }
+
+    ctx.save();
+    ctx.font = 'bold 12px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${Math.round(world.temperature)}`, world.simW + TH.stripW/2, bulbY + bulbR + 18);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function roundRect(x, y, w, h, r, fill, stroke){
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr, y);
+    ctx.arcTo(x+w, y, x+w, y+h, rr);
+    ctx.arcTo(x+w, y+h, x, y+h, rr);
+    ctx.arcTo(x, y+h, x, y, rr);
+    ctx.arcTo(x, y, x+w, y, rr);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) ctx.stroke();
+  }
+
+  // ---------- Stats ----------
+  function updateStats(){
+    const c = countByType();
+    const soot = c.C || 0;
+    const allowIncomplete = airAvailabilityFraction() <= (1/3);
+
+    statsDiv.innerHTML =
+      `<b>Counts</b><br>` +
+      `CH₄: <b>${c.CH4||0}</b><br>` +
+      `O₂: <b>${c.O2||0}</b> (target ${world.targetO2})<br>` +
+      `CO₂: <b>${c.CO2||0}</b><br>` +
+      `H₂O: <b>${c.H2O||0}</b><br>` +
+      `C (soot): <b>${soot}</b><br>` +
+      `<br><b>Status</b><br>` +
+      `Ignition: <b>${world.ignition ? 'ON' : 'OFF'}</b><br>` +
+      `Thermometer: <b>${Math.round(world.temperature)} / ${THERMO_MAX}</b><br>` +
+      `Reactivity: <b>${world.reactivity.toFixed(2)}</b><br>` +
+      `Incomplete allowed: <b>${allowIncomplete ? 'YES' : 'NO'}</b>`;
+  }
+
+  // ---------- Animation loop ----------
+  function loop(t){
+    const dt = clamp((t - world.lastTime) / 1000, 0, 0.033);
+    world.lastTime = t;
+    step(dt);
+    draw();
+    updateStats();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- Interactions ----------
+  sparkBtn.addEventListener('click', () => {
+    world.ignition = true;
+
+    // quick start: add a strong initial reactivity burst + some heat
+    addHeat(18);
+    addReactivity(1.0);
+    addFlash(world.simW*0.5, world.simH*0.5, 1.15);
+    blast(world.simW*0.5, world.simH*0.5);
+  });
+
+  resetBtn.addEventListener('click', reset);
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left);
+    const y = (e.clientY - rect.top);
+    if (x > world.simW) return;
+
+    // stir
+    for (const m of world.molecules){
+      const dx = m.x - x, dy = m.y - y;
+      const d2 = dx*dx + dy*dy;
+      if (d2 < 140*140){
+        m.vx += rand(-160,160);
+        m.vy += rand(-160,160);
+      }
+    }
+    if (world.ignition) {
+      addHeat(1.5);
+      addReactivity(0.15);
+      addFlash(x, y, 0.65);
+      blast(x, y);
+    }
+  });
+
+  // ---------- Start ----------
+  reset();
+  requestAnimationFrame((t)=>{ world.lastTime = t; requestAnimationFrame(loop); });
+})();
+</script>
+</body>
+</html>

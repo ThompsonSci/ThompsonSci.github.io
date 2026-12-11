@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Electrolysis Simulator</title>
+  <style>
+    :root{
+      --page:#ffffff;
+      --ink:#111827;
+    }
+    html,body{
+      margin:0; height:100%;
+      background:var(--page);
+      color:var(--ink);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    }
+    .wrap{
+      display:grid;
+      place-items:center;
+      gap:10px;
+      padding:16px;
+    }
+    #sim{
+      background:#ffffff;
+      border:1px solid rgba(0,0,0,0.18);
+      border-radius:10px;
+    }
+    .hint{
+      opacity:.85;
+      font-size:13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <canvas id="sim" width="1000" height="650"></canvas>
+    <div class="hint">Buttons: Heat with Bunsen burner · Restart · Switch electricity · Pause/Resume · Back 3s · Select electrolyte</div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("sim");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+
+  const lerp = (a,b,t)=>a+(b-a)*t;
+
+  const map = {0:"₀",1:"₁",2:"₂",3:"₃",4:"₄",5:"₅",6:"₆",7:"₇",8:"₈",9:"₉"};
+  function subNum(n){
+    return String(n).split("").map(d => map[d] ?? d).join("");
+  }
+
+  const SOL_TOP = 120;
+  const SOL_BOTTOM = H - 90;
+  const SOL_LEFT = 140;
+  const SOL_RIGHT = W - 140;
+
+  const ANODE_X = SOL_LEFT + 30;
+  const CATHODE_X = SOL_RIGHT - 30;
+  const ELECTRODE_TOP = SOL_TOP + 30;
+  const ELECTRODE_BOTTOM = SOL_BOTTOM - 10;
+  const ELECTRODE_W = 26;
+
+  const ANODE_RECT = {
+    x: ANODE_X - ELECTRODE_W/2,
+    y: ELECTRODE_TOP,
+    w: ELECTRODE_W,
+    h: ELECTRODE_BOTTOM - ELECTRODE_TOP
+  };
+
+  const CATHODE_RECT = {
+    x: CATHODE_X - ELECTRODE_W/2,
+    y: ELECTRODE_TOP,
+    w: ELECTRODE_W,
+    h: ELECTRODE_BOTTOM - ELECTRODE_TOP
+  };
+
+  const ANODE_TOP_POINT = { x: ANODE_RECT.x + ANODE_RECT.w/2, y: ANODE_RECT.y + 8 };
+  const CATHODE_TOP_POINT = { x: CATHODE_RECT.x + CATHODE_RECT.w/2, y: CATHODE_RECT.y + 8 };
+
+  const COLORS = {
+    solution: "rgba(140, 200, 230, 0.35)",
+    molten: "rgba(255, 210, 130, 0.30)",
+    solid: "rgba(220,220,225,0.55)",
+    glass: "rgba(80, 90, 110, 0.55)",
+    glassEdge: "rgba(0,0,0,0.18)",
+    electrode: "rgba(110,110,110,0.95)",
+
+    pb: "rgb(90,90,110)",
+    br: "rgb(150,75,0)",
+    cu: "rgb(184,95,45)",
+    cl: "rgb(40,140,40)",
+    so4: "rgb(90,90,180)",
+    oh: "rgb(0,0,150)",
+    h2o: "rgba(170,215,230,0.25)",
+
+    h2bubble: "rgb(215,215,215)",
+    cl2bubble: "rgb(175,235,185)",
+    br2bubble: "rgb(190,120,70)",
+    o2bubble: "rgb(210,230,255)",
+
+    electron: "rgb(40,240,40)",
+    metalPb: "rgb(95,95,110)",
+    metalCu: "rgb(184,95,45)"
+  };
+
+  const SIMS = {
+    pbbr2: {
+      title: "Lead(II) bromide, PbBr₂",
+      medium: "molten",
+      spawn: { pb: 16, br: 32 },
+      cathodeIon: "pb",
+      anodeIon: "br",
+      cathodeProduct: "Pb",
+      anodeProduct: "Br₂",
+      cathodeNeed: 1,
+      anodeNeed: 2,
+      cathodeElectrons: 2,
+      anodeElectrons: 2,
+      explanation: "Solid PbBr₂ does not conduct. When molten: Cathode: Pb²⁺ + 2e⁻ → Pb    Anode: 2Br⁻ → Br₂ + 2e⁻"
+    },
+    cucl2: {
+      title: "Molten copper(II) chloride, CuCl₂",
+      medium: "molten",
+      spawn: { cu: 16, cl: 32 },
+      cathodeIon: "cu",
+      anodeIon: "cl",
+      cathodeProduct: "Cu",
+      anodeProduct: "Cl₂",
+      cathodeNeed: 1,
+      anodeNeed: 2,
+      cathodeElectrons: 2,
+      anodeElectrons: 2,
+      explanation: "Cathode: Cu²⁺ + 2e⁻ → Cu    Anode: 2Cl⁻ → Cl₂ + 2e⁻"
+    },
+    cuso4aq: {
+      title: "Aqueous copper(II) sulfate, CuSO₄(aq)",
+      medium: "aqueous",
+      spawn: { h2o: 38, cu: 16, so4: 16, oh: 24 },
+      cathodeIon: "cu",
+      anodeIon: "oh",
+      cathodeProduct: "Cu",
+      anodeProduct: "O₂",
+      cathodeNeed: 1,
+      anodeNeed: 4,
+      cathodeElectrons: 2,
+      anodeElectrons: 4,
+      explanation: "Cathode: Cu²⁺ + 2e⁻ → Cu    Anode: 4OH⁻ → O₂ + 2H₂O + 4e⁻"
+    }
+  };
+
+  const FPS = 60;
+  const DT = 1 / FPS;
+  const ION_R = 16;
+  const BUBBLE_R = 24;
+  const ELECTRON_R = 6;
+  const BASE_SPEED = 65;
+  const E_HOLD = 0.12;
+  const E_ROD_SPEED = 750;
+  const E_OUT_SPEED = 900;
+  const E_ABSORB_DIST = 6;
+  const HISTORY_FRAMES = 180;
+
+  function chargeOf(kind){
+    if(kind === "pb") return +2;
+    if(kind === "cu") return +2;
+    if(kind === "br") return -1;
+    if(kind === "cl") return -1;
+    if(kind === "so4") return -2;
+    if(kind === "oh") return -1;
+    if(kind === "h2o") return 0;
+    return 0;
+  }
+
+  function driftFor(kind){
+    const q = chargeOf(kind);
+    if(q > 0) return 32;
+    if(q < 0) return -32;
+    return 0;
+  }
+
+  function labelOf(kind){
+    if(kind === "pb") return "Pb²⁺";
+    if(kind === "cu") return "Cu²⁺";
+    if(kind === "br") return "Br⁻";
+    if(kind === "cl") return "Cl⁻";
+    if(kind === "so4") return "SO" + subNum(4) + "²⁻";
+    if(kind === "oh") return "OH⁻";
+    if(kind === "h2o") return "H" + subNum(2) + "O";
+    return "";
+  }
+
+  function colourOf(kind){
+    if(kind === "pb") return COLORS.pb;
+    if(kind === "cu") return COLORS.cu;
+    if(kind === "br") return COLORS.br;
+    if(kind === "cl") return COLORS.cl;
+    if(kind === "so4") return COLORS.so4;
+    if(kind === "oh") return COLORS.oh;
+    if(kind === "h2o") return COLORS.h2o;
+    return "white";
+  }
+
+  function randUnit(){
+    const a=Math.random()*Math.PI*2;
+    return {x:Math.cos(a), y:Math.sin(a)};
+  }
+
+  function pointInsideRect(rect, yPreferred){
+    const y = Math.max(rect.y + 10, Math.min(rect.y + rect.h - 10, yPreferred));
+    const x = rect.x + rect.w/2;
+    return {x, y};
+  }
+
+  class Ion{
+    constructor(x,y,kind){
+      this.x=x; this.y=y; this.kind=kind;
+      this.v=randUnit();
+      this.speed=BASE_SPEED*(0.7+Math.random()*0.8);
+      this.attached=null;
+      this.fading=false;
+      this.fade=1.0;
+    }
+
+    update(dt){
+      if(this.attached) return;
+      if(isSolidPbBr2()) return;
+
+      const u=randUnit();
+      this.v.x=lerp(this.v.x,u.x,0.08);
+      this.v.y=lerp(this.v.y,u.y,0.08);
+      const mag=Math.hypot(this.v.x,this.v.y)||1;
+      this.v.x/=mag; this.v.y/=mag;
+
+      const drift = state.electricityOn && canElectrolyse() ? driftFor(this.kind) : 0;
+      this.x += (this.v.x*this.speed + drift) * dt;
+      this.y += (this.v.y*this.speed) * dt;
+
+      const left=SOL_LEFT+ION_R, right=SOL_RIGHT-ION_R, top=SOL_TOP+ION_R, bottom=SOL_BOTTOM-ION_R;
+      if(this.x<left){ this.x=left; this.v.x=Math.abs(this.v.x); }
+      if(this.x>right){ this.x=right; this.v.x=-Math.abs(this.v.x); }
+      if(this.y<top){ this.y=top; this.v.y=Math.abs(this.v.y); }
+      if(this.y>bottom){ this.y=bottom; this.v.y=-Math.abs(this.v.y); }
+
+      if(this.kind==="h2o" && state.waterFadeEnabled && this.fading){
+        this.fade = Math.max(0, this.fade - dt*0.6);
+      }
+    }
+
+    draw(){
+      ctx.save();
+
+      let fill = colourOf(this.kind);
+      if(this.kind==="h2o" && state.waterFadeEnabled && this.fading){
+        fill = `rgba(170,215,230,${0.25*this.fade})`;
+      }
+
+      ctx.beginPath();
+      ctx.fillStyle=fill;
+      ctx.arc(this.x,this.y,ION_R,0,Math.PI*2);
+      ctx.fill();
+
+      let text="white";
+      if(this.kind==="h2o") text = `rgba(30,40,50,${0.75*this.fade})`;
+
+      ctx.font="14px system-ui, Segoe UI, Arial";
+      ctx.fillStyle=text;
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText(labelOf(this.kind),this.x,this.y);
+
+      ctx.restore();
+    }
+  }
+
+  class Bubble{
+    constructor(x,y,label,kind){
+      this.x=x; this.y=y; this.label=label; this.kind=kind;
+      this.vy = -(35 + Math.random()*35);
+    }
+
+    color(){
+      if(this.kind === "cl2") return COLORS.cl2bubble;
+      if(this.kind === "br2") return COLORS.br2bubble;
+      if(this.kind === "o2") return COLORS.o2bubble;
+      return COLORS.h2bubble;
+    }
+
+    update(dt){ this.y += this.vy*dt; }
+
+    draw(){
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle=this.color();
+      ctx.arc(this.x,this.y,BUBBLE_R,0,Math.PI*2);
+      ctx.fill();
+
+      ctx.fillStyle="black";
+      ctx.font="18px system-ui, Segoe UI, Arial";
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText(this.label, this.x, this.y);
+      ctx.restore();
+    }
+  }
+
+  class MetalDeposit{
+    constructor(x,y,label,kind){
+      this.x=x; this.y=y; this.label=label; this.kind=kind;
+      this.r=8 + Math.random()*5;
+    }
+
+    draw(){
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle = this.kind === "pb" ? COLORS.metalPb : COLORS.metalCu;
+      ctx.arc(this.x,this.y,this.r,0,Math.PI*2);
+      ctx.fill();
+
+      ctx.fillStyle="white";
+      ctx.font="12px system-ui, Segoe UI, Arial";
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText(this.label, this.x, this.y);
+      ctx.restore();
+    }
+  }
+
+  class ElectronToCathode {
+    constructor(targetGetter){
+      this.x = CATHODE_TOP_POINT.x;
+      this.y = CATHODE_TOP_POINT.y;
+      this.phase = "hold";
+      this.hold = E_HOLD * (0.85 + Math.random()*0.4);
+      this.targetGetter = targetGetter;
+      this.rodTargetY = null;
+      this.dead = false;
+    }
+
+    update(dt){
+      if(this.dead) return;
+
+      if(this.phase === "hold"){
+        this.hold -= dt;
+        if(this.hold <= 0){
+          const t = this.targetGetter();
+          const inside = pointInsideRect(CATHODE_RECT, t.y);
+          this.rodTargetY = inside.y;
+          this.phase = "downRod";
+        }
+        return;
+      }
+
+      if(this.phase === "downRod"){
+        const dy = this.rodTargetY - this.y;
+        const step = Math.min(E_ROD_SPEED * dt, Math.abs(dy));
+        this.y += Math.sign(dy) * step;
+        if(Math.abs(this.rodTargetY - this.y) < E_ABSORB_DIST){
+          this.phase = "outToTarget";
+        }
+        return;
+      }
+
+      const t = this.targetGetter();
+      const dx = t.x - this.x;
+      const dy = t.y - this.y;
+      const d = Math.hypot(dx, dy);
+
+      if(d < E_ABSORB_DIST){
+        this.dead = true;
+        return;
+      }
+
+      const step = Math.min(E_OUT_SPEED * dt, d);
+      this.x += (dx / d) * step;
+      this.y += (dy / d) * step;
+    }
+
+    draw(){
+      if(this.dead) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle = COLORS.electron;
+      ctx.arc(this.x, this.y, ELECTRON_R, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = "black";
+      ctx.font = "12px system-ui, Segoe UI, Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("e⁻", this.x, this.y);
+      ctx.restore();
+    }
+  }
+
+  class ElectronToAnode {
+    constructor(sx, sy, targetPoint){
+      this.x = sx; this.y = sy;
+      this.phase = "hold";
+      this.hold = E_HOLD * (0.85 + Math.random()*0.4);
+      this.target = targetPoint;
+      this.dead = false;
+    }
+
+    update(dt){
+      if(this.dead) return;
+
+      if(this.phase==="hold"){
+        this.hold -= dt;
+        if(this.hold <= 0) this.phase="toAnode";
+        return;
+      }
+
+      const dx = this.target.x - this.x;
+      const dy = this.target.y - this.y;
+      const d = Math.hypot(dx, dy);
+
+      if(d < E_ABSORB_DIST){
+        this.dead = true;
+        return;
+      }
+
+      const step = Math.min(E_OUT_SPEED * dt, d);
+      this.x += (dx / d) * step;
+      this.y += (dy / d) * step;
+    }
+
+    draw(){
+      if(this.dead) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle = COLORS.electron;
+      ctx.arc(this.x, this.y, ELECTRON_R, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = "black";
+      ctx.font = "12px system-ui, Segoe UI, Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("e⁻", this.x, this.y);
+      ctx.restore();
+    }
+  }
+
+  function makeButton(x,y,w,h,labelFn,onClickFn,opts={}){ return {x,y,w,h,labelFn,onClickFn,opts}; }
+  function inRect(mx,my,b){ return mx>=b.x && mx<=b.x+b.w && my>=b.y && my<=b.y+b.h; }
+
+  function drawButton(b){
+    const label = b.labelFn();
+    ctx.save();
+    ctx.lineWidth=2;
+    ctx.fillStyle=b.opts.fill ?? "rgba(255,255,255,0.85)";
+    ctx.strokeStyle=b.opts.stroke ?? "rgba(0,0,0,0.25)";
+    ctx.fillRect(b.x,b.y,b.w,b.h);
+    ctx.strokeRect(b.x,b.y,b.w,b.h);
+    ctx.fillStyle=b.opts.text ?? "rgba(0,0,0,0.90)";
+    ctx.font="16px system-ui, Segoe UI, Arial";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText(label, b.x+b.w/2, b.y+b.h/2);
+    ctx.restore();
+  }
+
+  let buttons = [];
+
+  const state = {
+    simKey: "pbbr2",
+    pbbr2Molten:false,
+    electricityOn:false,
+    electricityEverOn:false,
+    waterFadeEnabled:false,
+    paused:false,
+
+    ions:[],
+    bubbles:[],
+    electrons:[],
+    deposits:[],
+
+    waitingCathode:[],
+    waitingAnode:[],
+
+    history:[]
+  };
+
+  function sim(){
+    return SIMS[state.simKey];
+  }
+
+  function isSolidPbBr2(){
+    return state.simKey === "pbbr2" && !state.pbbr2Molten;
+  }
+
+  function canElectrolyse(){
+    return !isSolidPbBr2();
+  }
+
+  function snapshot(){
+    return {
+      simKey: state.simKey,
+      pbbr2Molten: state.pbbr2Molten,
+      electricityOn: state.electricityOn,
+      electricityEverOn: state.electricityEverOn,
+      waterFadeEnabled: state.waterFadeEnabled,
+      paused: state.paused,
+      ions: state.ions.map(p=>({
+        x:p.x,y:p.y,kind:p.kind,attached:p.attached,fading:p.fading,fade:p.fade,
+        vx:p.v.x,vy:p.v.y,speed:p.speed
+      })),
+      bubbles: state.bubbles.map(b=>({x:b.x,y:b.y,label:b.label,kind:b.kind,vy:b.vy})),
+      deposits: state.deposits.map(d=>({x:d.x,y:d.y,label:d.label,kind:d.kind,r:d.r})),
+      waitingCathodeIdx: state.waitingCathode.map(w=>state.ions.indexOf(w)).filter(i=>i>=0),
+      waitingAnodeIdx: state.waitingAnode.map(w=>state.ions.indexOf(w)).filter(i=>i>=0)
+    };
+  }
+
+  function restore(snap){
+    state.simKey=snap.simKey;
+    state.pbbr2Molten=snap.pbbr2Molten ?? false;
+    state.electricityOn=snap.electricityOn;
+    state.electricityEverOn=snap.electricityEverOn;
+    state.waterFadeEnabled=snap.waterFadeEnabled;
+    state.paused=snap.paused;
+
+    state.ions = snap.ions.map(p=>{
+      const ion=new Ion(p.x,p.y,p.kind);
+      ion.attached=p.attached;
+      ion.fading=p.fading;
+      ion.fade=p.fade;
+      ion.v.x=p.vx; ion.v.y=p.vy;
+      ion.speed=p.speed;
+      return ion;
+    });
+
+    state.bubbles = snap.bubbles.map(b=>{
+      const bb=new Bubble(b.x,b.y,b.label,b.kind);
+      bb.vy=b.vy;
+      return bb;
+    });
+
+    state.deposits = snap.deposits.map(d=>{
+      const dd=new MetalDeposit(d.x,d.y,d.label,d.kind);
+      dd.r=d.r;
+      return dd;
+    });
+
+    state.electrons = [];
+    state.waitingCathode = snap.waitingCathodeIdx.map(i=>state.ions[i]).filter(Boolean);
+    state.waitingAnode = snap.waitingAnodeIdx.map(i=>state.ions[i]).filter(Boolean);
+
+    resetButtons();
+  }
+
+  function resetButtons(){
+    buttons=[];
+
+    const topY=10;
+
+    if(state.simKey === "pbbr2"){
+      buttons.push(makeButton(
+        10, topY, 220, 40,
+        ()=> state.pbbr2Molten ? "PbBr₂ is molten" : "Heat with Bunsen burner",
+        ()=>{
+          if(!state.pbbr2Molten){
+            state.pbbr2Molten = true;
+
+            for(const ion of state.ions){
+              ion.speed = BASE_SPEED*(0.7+Math.random()*0.8);
+              ion.v = randUnit();
+              ion.x += (Math.random()-0.5)*35;
+              ion.y += (Math.random()-0.5)*35;
+            }
+          }
+        },
+        { fill: state.pbbr2Molten ? "rgba(255,210,130,0.85)" : "rgba(255,240,200,0.9)" }
+      ));
+    }
+
+    buttons.push(makeButton(
+      250, topY, 230, 40,
+      ()=> state.electricityOn ? "Switch off electricity" : "Switch on electricity",
+      ()=>{
+        state.electricityOn=!state.electricityOn;
+        if(state.electricityOn && !state.electricityEverOn){
+          state.electricityEverOn=true;
+          state.waterFadeEnabled=true;
+        }
+        if(!state.electricityOn){
+          for(const ion of [...state.waitingCathode, ...state.waitingAnode]) ion.attached=null;
+          state.waitingCathode=[]; state.waitingAnode=[];
+        }
+      }
+    ));
+
+    buttons.push(makeButton(
+      500, topY, 120, 40,
+      ()=>"Restart",
+      ()=>resetSim()
+    ));
+
+    const y=H-10-40;
+
+    buttons.push(makeButton(
+      10,y,140,40,
+      ()=> state.paused ? "Resume" : "Pause",
+      ()=>{ state.paused=!state.paused; }
+    ));
+
+    buttons.push(makeButton(
+      162,y,120,40,
+      ()=>"Back 3s",
+      ()=>{
+        if(state.history.length>0){
+          restore(state.history[0]);
+          state.history=[];
+        }
+      }
+    ));
+
+    buttons.push(makeButton(
+      300,y,210,40,
+      ()=>"PbBr₂ molten",
+      ()=>{ state.simKey="pbbr2"; resetSim(); },
+      { fill: state.simKey==="pbbr2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
+    ));
+
+    buttons.push(makeButton(
+      522,y,210,40,
+      ()=>"CuCl₂ molten",
+      ()=>{ state.simKey="cucl2"; resetSim(); },
+      { fill: state.simKey==="cucl2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
+    ));
+
+    buttons.push(makeButton(
+      744,y,230,40,
+      ()=>"CuSO₄ aqueous",
+      ()=>{ state.simKey="cuso4aq"; resetSim(); },
+      { fill: state.simKey==="cuso4aq" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
+    ));
+  }
+
+  function resetSim(){
+    state.electricityOn=false;
+    state.electricityEverOn=false;
+    state.waterFadeEnabled=false;
+    state.paused=false;
+    state.pbbr2Molten=false;
+
+    state.waitingCathode=[];
+    state.waitingAnode=[];
+    state.bubbles=[];
+    state.electrons=[];
+    state.deposits=[];
+    state.history=[];
+
+    const ions=[];
+
+    const spawn=(kind,n)=>{
+      for(let i=0;i<n;i++){
+        const x = lerp(SOL_LEFT+60, SOL_RIGHT-60, Math.random());
+        const y = lerp(SOL_TOP+60,  SOL_BOTTOM-60, Math.random());
+        ions.push(new Ion(x,y,kind));
+      }
+    };
+
+    const spawnPbBr2Lattice=()=>{
+      const cols = 8;
+      const rows = 6;
+      const startX = SOL_LEFT + 120;
+      const startY = SOL_TOP + 80;
+      const gapX = 85;
+      const gapY = 62;
+
+      let count = 0;
+
+      for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+          const kind = count % 3 === 0 ? "pb" : "br";
+          const x = startX + c * gapX;
+          const y = startY + r * gapY;
+          const ion = new Ion(x,y,kind);
+          ion.speed = 0;
+          ions.push(ion);
+          count++;
+        }
+      }
+    };
+
+    const conf = sim();
+
+    if(state.simKey === "pbbr2"){
+      spawnPbBr2Lattice();
+    } else {
+      for(const [kind,n] of Object.entries(conf.spawn)){
+        spawn(kind,n);
+      }
+    }
+
+    state.ions=ions;
+    resetButtons();
+  }
+
+  function bubbleKind(label){
+    if(label === "Cl₂") return "cl2";
+    if(label === "Br₂") return "br2";
+    if(label === "O₂") return "o2";
+    return "gas";
+  }
+
+  function tryAttachAndReact(){
+    if(!state.electricityOn || !canElectrolyse()) return;
+
+    const conf = sim();
+
+    for(const ion of [...state.ions]){
+      if(ion.attached) continue;
+
+      if(ion.kind === conf.anodeIon && ion.x <= ANODE_X + ELECTRODE_W/2 + ION_R){
+        ion.attached="anode";
+        ion.x = ANODE_X + ELECTRODE_W/2 + ION_R;
+        state.waitingAnode.push(ion);
+
+        if(state.waitingAnode.length >= conf.anodeNeed){
+          const reacting = state.waitingAnode.splice(0, conf.anodeNeed);
+          const midY = reacting.reduce((s,p)=>s+p.y,0) / reacting.length;
+
+          const label = conf.anodeProduct.replace("2","₂");
+          const bubble = new Bubble(ANODE_X+22, midY, label, bubbleKind(label));
+          state.bubbles.push(bubble);
+
+          const target = pointInsideRect(ANODE_RECT, midY);
+          for(const r of reacting){
+            state.electrons.push(new ElectronToAnode(r.x, r.y, target));
+          }
+
+          state.ions = state.ions.filter(p=>!reacting.includes(p));
+        }
+      }
+
+      if(ion.kind === conf.cathodeIon && ion.x >= CATHODE_X - ELECTRODE_W/2 - ION_R){
+        ion.attached="cathode";
+        ion.x = CATHODE_X - ELECTRODE_W/2 - ION_R;
+        state.waitingCathode.push(ion);
+
+        if(state.waitingCathode.length >= conf.cathodeNeed){
+          const reacting = state.waitingCathode.splice(0, conf.cathodeNeed);
+          const midY = reacting.reduce((s,p)=>s+p.y,0) / reacting.length;
+
+          const product = conf.cathodeProduct;
+          const metalKind = product === "Pb" ? "pb" : "cu";
+          const deposit = new MetalDeposit(CATHODE_X-22, midY, product, metalKind);
+          state.deposits.push(deposit);
+
+          const targetGetter = () => ({ x: deposit.x, y: deposit.y });
+
+          for(let i=0; i<conf.cathodeElectrons; i++){
+            state.electrons.push(new ElectronToCathode(targetGetter));
+          }
+
+          state.ions = state.ions.filter(p=>!reacting.includes(p));
+        }
+      }
+
+      if(ion.kind==="h2o" && state.waterFadeEnabled && !ion.fading){
+        const nearLeft = ion.x <= ANODE_X + ELECTRODE_W/2 + ION_R;
+        const nearRight = ion.x >= CATHODE_X - ELECTRODE_W/2 - ION_R;
+        if(nearLeft || nearRight) ion.fading=true;
+      }
+    }
+
+    state.ions = state.ions.filter(p => !(p.kind==="h2o" && state.waterFadeEnabled && p.fading && p.fade<=0.01));
+  }
+
+  function roundRect(c,x,y,w,h,r){
+    const rr = typeof r==="number" ? {tl:r,tr:r,br:r,bl:r} : r;
+    c.beginPath();
+    c.moveTo(x+rr.tl,y);
+    c.lineTo(x+w-rr.tr,y);
+    c.quadraticCurveTo(x+w,y,x+w,y+rr.tr);
+    c.lineTo(x+w,y+h-rr.br);
+    c.quadraticCurveTo(x+w,y+h,x+w-rr.br,y+h);
+    c.lineTo(x+rr.bl,y+h);
+    c.quadraticCurveTo(x,y+h,x,y+h-rr.bl);
+    c.lineTo(x,y+rr.tl);
+    c.quadraticCurveTo(x,y,x+rr.tl,y);
+    c.closePath();
+  }
+
+  function drawBeaker(){
+    ctx.save();
+    ctx.strokeStyle=COLORS.glassEdge;
+    ctx.lineWidth=4;
+    roundRect(ctx, SOL_LEFT-25, SOL_TOP-25, (SOL_RIGHT-SOL_LEFT)+50, (SOL_BOTTOM-SOL_TOP)+50, 22);
+    ctx.stroke();
+
+    ctx.strokeStyle=COLORS.glass;
+    ctx.lineWidth=6;
+
+    ctx.beginPath();
+    ctx.moveTo(SOL_LEFT-25, SOL_TOP-25);
+    ctx.lineTo(SOL_RIGHT+25, SOL_TOP-25);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(SOL_LEFT-25, SOL_BOTTOM+25);
+    ctx.lineTo(SOL_RIGHT+25, SOL_BOTTOM+25);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSolution(){
+    ctx.save();
+    ctx.fillStyle = isSolidPbBr2()
+      ? COLORS.solid
+      : sim().medium === "molten"
+        ? COLORS.molten
+        : COLORS.solution;
+
+    ctx.fillRect(SOL_LEFT,SOL_TOP,SOL_RIGHT-SOL_LEFT,SOL_BOTTOM-SOL_TOP);
+
+    ctx.strokeStyle="rgba(0,0,0,0.10)";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(SOL_LEFT,SOL_TOP);
+    ctx.lineTo(SOL_RIGHT,SOL_TOP);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawElectrodes(){
+    ctx.save();
+    ctx.fillStyle=COLORS.electrode;
+    ctx.fillRect(ANODE_RECT.x, ANODE_RECT.y, ANODE_RECT.w, ANODE_RECT.h);
+    ctx.fillRect(CATHODE_RECT.x, CATHODE_RECT.y, CATHODE_RECT.w, CATHODE_RECT.h);
+
+    const chargeY = ELECTRODE_BOTTOM - 28;
+    ctx.fillStyle="rgba(255,255,255,0.95)";
+    ctx.font="22px system-ui, Segoe UI, Arial";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText("+", ANODE_X, chargeY);
+    ctx.fillText("−", CATHODE_X, chargeY);
+
+    ctx.restore();
+  }
+
+  function drawTitle(){
+    ctx.save();
+    ctx.fillStyle="rgba(0,0,0,0.9)";
+    ctx.font="22px system-ui, Segoe UI, Arial";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+
+    const title = state.simKey === "pbbr2" && !state.pbbr2Molten
+      ? "Solid lead(II) bromide, PbBr₂"
+      : state.simKey === "pbbr2" && state.pbbr2Molten
+        ? "Molten lead(II) bromide, PbBr₂"
+        : sim().title;
+
+    ctx.fillText(title, W/2, 78);
+
+    ctx.font="16px system-ui, Segoe UI, Arial";
+
+    const explanation = isSolidPbBr2()
+      ? "Pb²⁺ and Br⁻ ions are fixed in a lattice, so the solid does not conduct electricity."
+      : sim().explanation;
+
+    ctx.fillText(explanation, W/2, 102);
+    ctx.restore();
+  }
+
+  function drawUI(){
+    for(const b of buttons){
+      if(b.labelFn().includes("PbBr₂")){
+        b.opts.fill = state.simKey==="pbbr2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)";
+      }
+      if(b.labelFn().includes("CuCl₂")){
+        b.opts.fill = state.simKey==="cucl2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)";
+      }
+      if(b.labelFn().includes("CuSO₄")){
+        b.opts.fill = state.simKey==="cuso4aq" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)";
+      }
+      drawButton(b);
+    }
+  }
+
+  canvas.addEventListener("mousedown",(ev)=>{
+    const r=canvas.getBoundingClientRect();
+    const mx=(ev.clientX-r.left)*(W/r.width);
+    const my=(ev.clientY-r.top)*(H/r.height);
+    for(const b of buttons){
+      if(inRect(mx,my,b)){
+        b.onClickFn();
+        resetButtons();
+        break;
+      }
+    }
+  });
+
+  function step(dt){
+    if(!state.paused){
+      state.history.push(snapshot());
+      if(state.history.length>HISTORY_FRAMES) state.history.shift();
+
+      for(const ion of state.ions){
+        ion.update(dt);
+      }
+
+      tryAttachAndReact();
+
+      for(const b of state.bubbles) b.update(dt);
+      state.bubbles = state.bubbles.filter(b => b.y > SOL_TOP - 30);
+
+      for(const e of state.electrons) e.update(dt);
+      state.electrons = state.electrons.filter(e => !e.dead);
+    }
+  }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    drawBeaker();
+    drawSolution();
+    drawElectrodes();
+    drawTitle();
+
+    for(const ion of state.ions) if(ion.kind==="h2o") ion.draw();
+    for(const ion of state.ions) if(ion.kind!=="h2o") ion.draw();
+
+    for(const d of state.deposits) d.draw();
+    for(const e of state.electrons) e.draw();
+    for(const b of state.bubbles) b.draw();
+
+    drawUI();
+  }
+
+  function loop(){
+    step(DT);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  resetSim();
+  loop();
+
+})();
+</script>
+</body>
+</html>

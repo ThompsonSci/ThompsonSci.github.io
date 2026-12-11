@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Halogen Displacement Simulation</title>
+  <style>
+    :root{
+      --bg:#e9eef3;
+      --panel:#ffffff;
+      --ink:#111;
+      --water:#c9f4f7;
+      --btn:#f2f2f2;
+      --btnHover:#e6e6e6;
+    }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--ink);
+    }
+    .wrap{ max-width:1100px; margin:16px auto; padding:0 12px; }
+    h1{ margin:0 0 10px 2px; font-size:22px; font-weight:700; }
+    .stage{
+      background:var(--panel);
+      border-radius:8px;
+      padding:12px;
+      box-shadow:0 2px 10px rgba(0,0,0,.08);
+    }
+    canvas{
+      width:100%;
+      height:auto;
+      display:block;
+      border-radius:6px;
+      background:var(--water);
+    }
+    .controls{
+      margin-top:12px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:flex-start;
+    }
+    .group{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      padding:8px;
+      border:1px solid #ddd;
+      border-radius:6px;
+      background:#fafafa;
+    }
+    .groupTitle{
+      font-size:13px;
+      font-weight:600;
+      color:#333;
+      margin-bottom:2px;
+    }
+    .row{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    button{
+      border:1px solid #cfcfcf;
+      background:var(--btn);
+      padding:6px 10px;
+      border-radius:4px;
+      cursor:pointer;
+      font-size:14px;
+      white-space:nowrap;
+    }
+    button:hover{ background:var(--btnHover); }
+    label{ font-size:14px; user-select:none; }
+    .note{
+      margin-top:10px;
+      font-size:13px;
+      color:#333;
+      line-height:1.35;
+    }
+    .note code{ background:#f6f6f6; padding:2px 4px; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Halogen Displacement</h1>
+
+    <div class="stage">
+      <canvas id="c" width="1000" height="520"></canvas>
+
+      <div class="controls">
+        <div class="group">
+          <div class="groupTitle">Add potassium halide (colourless solution)</div>
+          <div class="row" id="saltButtons"></div>
+        </div>
+
+        <div class="group">
+          <div class="groupTitle">Add halogen</div>
+          <div class="row" id="halogenButtons"></div>
+        </div>
+
+        <div class="group">
+          <div class="groupTitle">Controls</div>
+          <div class="row">
+            <button id="resetBtn">Reset</button>
+            <button id="pauseBtn">Pause</button>
+            <label><input id="showTrails" type="checkbox" /> Trails</label>
+            <label><input id="showHints" type="checkbox" checked /> Show reactivity hint</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="note">
+        Displacement rule: more reactive halogen displaces a less reactive halide.
+        Reactivity: <code>Cl₂ &gt; Br₂ &gt; I₂</code>.
+        When a molecule reacts, the new halogen (Br₂ or I₂) appears at the same position
+        where the old halogen molecule disappears.
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  const tank = {
+    x: 30, y: 30,
+    w: canvas.width - 60,
+    h: canvas.height - 90,
+    wall: 16
+  };
+
+  // ---------- Unicode helpers ----------
+  const subMap = { '0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉' };
+  const supMap = { '+':'⁺','-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹' };
+  function toSubscripts(s){ return s.replace(/\d/g, d => subMap[d] ?? d); }
+  function chargeToSuperscript(charge){
+    if(!charge) return '';
+    return charge.split('').map(ch => supMap[ch] ?? ch).join('');
+  }
+  function prettyIon(label, charge){
+    return `${toSubscripts(label)}${chargeToSuperscript(charge)}`;
+  }
+
+  const rand = (a,b) => a + Math.random()*(b-a);
+
+  // ---------- Particles ----------
+  const ions = [];
+  const halogens = [];
+
+  function spawnIon(speciesKey, x=null, y=null, vx=null, vy=null){
+    const r = 24;
+    ions.push({
+      type:"ion",
+      speciesKey,
+      x: x ?? rand(tank.x + tank.wall + r, tank.x + tank.w - tank.wall - r),
+      y: y ?? rand(tank.y + tank.wall + r, tank.y + tank.h - tank.wall - r),
+      vx: vx ?? rand(-1.2, 1.2),
+      vy: vy ?? rand(-1.2, 1.2),
+      r
+    });
+  }
+
+  function spawnHalogen(speciesKey, x=null, y=null, vx=null, vy=null){
+    const r = 28;
+    halogens.push({
+      type:"halogen",
+      speciesKey,
+      x: x ?? rand(tank.x + tank.wall + r, tank.x + tank.w - tank.wall - r),
+      y: y ?? rand(tank.y + tank.wall + r, tank.y + tank.h - tank.wall - r),
+      vx: vx ?? rand(-1.1, 1.1),
+      vy: vy ?? rand(-1.1, 1.1),
+      r,
+      pickedUp: 0,
+      displacedIon: null
+    });
+  }
+
+  function removeIonAtIndex(idx){
+    ions[idx] = ions[ions.length - 1];
+    ions.pop();
+  }
+  function removeHalogenAtIndex(idx){
+    halogens[idx] = halogens[halogens.length - 1];
+    halogens.pop();
+  }
+
+  // ---------- Chemistry ----------
+  const HALOGEN_REACTIVITY = { "Cl2": 3, "Br2": 2, "I2": 1 };
+
+  const ION_SPECIES = {
+    "K+":  { label:"K",  charge:"+", outline:"rgba(80,80,80,0.35)" },
+    "Cl-": { label:"Cl", charge:"-", outline:"rgba(80,80,80,0.35)" },
+    "Br-": { label:"Br", charge:"-", outline:"rgba(80,80,80,0.35)" },
+    "I-":  { label:"I",  charge:"-", outline:"rgba(80,80,80,0.35)" }
+  };
+
+  const HALOGEN_SPECIES = {
+    "Cl2": { label:"Cl2", colour:"rgba(160, 235, 170, 0.85)", outline:"rgba(40,90,50,0.55)" },
+    "Br2": { label:"Br2", colour:"rgba(255, 190, 120, 0.85)", outline:"rgba(120,70,20,0.55)" },
+    "I2":  { label:"I2",  colour:"rgba(160, 95, 45, 0.85)",  outline:"rgba(80,40,20,0.65)" }
+  };
+
+  function halogenToIon(halogenKey){
+    if(halogenKey === "Cl2") return "Cl-";
+    if(halogenKey === "Br2") return "Br-";
+    return "I-";
+  }
+  function ionToHalogen(ionKey){
+    if(ionKey === "Cl-") return "Cl2";
+    if(ionKey === "Br-") return "Br2";
+    return "I2";
+  }
+  function canDisplace(halogenKey, ionKey){
+    if(ionKey === "K+") return false;
+    const x = HALOGEN_REACTIVITY[halogenKey];
+    const y = HALOGEN_REACTIVITY[ionToHalogen(ionKey)];
+    return x > y;
+  }
+
+  // ---------- UI ----------
+  const saltButtons = document.getElementById('saltButtons');
+  const halogenButtons = document.getElementById('halogenButtons');
+
+  const SALTS = {
+    "KCl": { ions: ["K+","Cl-"] },
+    "KBr": { ions: ["K+","Br-"] },
+    "KI":  { ions: ["K+","I-"] }
+  };
+
+  for(const salt of ["KCl","KBr","KI"]){
+    const b = document.createElement('button');
+    b.textContent = salt;
+    b.addEventListener('click', () => {
+      for(const ion of SALTS[salt].ions) spawnIon(ion);
+    });
+    saltButtons.appendChild(b);
+  }
+
+  for(const h of ["Cl2","Br2","I2"]){
+    const b = document.createElement('button');
+    b.textContent = h;
+    b.addEventListener('click', () => spawnHalogen(h));
+    halogenButtons.appendChild(b);
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    ions.length = 0;
+    halogens.length = 0;
+  });
+
+  let paused = false;
+  const pauseBtn = document.getElementById('pauseBtn');
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "Resume" : "Pause";
+  });
+
+  // ---------- Physics ----------
+  function bounceInTank(p){
+    const left   = tank.x + tank.wall + p.r;
+    const right  = tank.x + tank.w - tank.wall - p.r;
+    const top    = tank.y + tank.wall + p.r;
+    const bottom = tank.y + tank.h - tank.wall - p.r;
+
+    if(p.x < left){ p.x = left; p.vx *= -1; }
+    if(p.x > right){ p.x = right; p.vx *= -1; }
+    if(p.y < top){ p.y = top; p.vy *= -1; }
+    if(p.y > bottom){ p.y = bottom; p.vy *= -1; }
+  }
+
+  function dist2(ax,ay,bx,by){
+    const dx = ax-bx, dy = ay-by;
+    return dx*dx + dy*dy;
+  }
+  function isColliding(a,b){
+    const r = a.r + b.r - 10;
+    return dist2(a.x,a.y,b.x,b.y) <= r*r;
+  }
+
+  // ---------- Reaction engine ----------
+  function tryDisplacement(){
+    for(let hi = halogens.length - 1; hi >= 0; hi--){
+      const H = halogens[hi];
+      if(!H) continue;
+
+      let targetIndex = -1;
+
+      for(let ii = ions.length - 1; ii >= 0; ii--){
+        const I = ions[ii];
+        if(!I) continue;
+        if(I.speciesKey === "K+") continue;
+        if(H.displacedIon && I.speciesKey !== H.displacedIon) continue;
+
+        if(canDisplace(H.speciesKey, I.speciesKey) && isColliding(H, I)){
+          targetIndex = ii;
+          break;
+        }
+      }
+
+      if(targetIndex === -1) continue;
+
+      const targetIon = ions[targetIndex];
+      const displaced = targetIon.speciesKey;
+      if(!H.displacedIon) H.displacedIon = displaced;
+
+      // Consume one Y- and create one X- (spawn at collision point)
+      const cx = (H.x + targetIon.x) / 2;
+      const cy = (H.y + targetIon.y) / 2;
+
+      removeIonAtIndex(targetIndex);
+
+      // New halide X- appears at the reaction location
+      spawnIon(halogenToIon(H.speciesKey), cx, cy, rand(-1.0,1.0), rand(-1.0,1.0));
+
+      H.pickedUp += 1;
+
+      if(H.pickedUp >= 2){
+        // New halogen Y2 appears EXACTLY where the old halogen disappears
+        const newHalogen = ionToHalogen(H.displacedIon);
+        const hx = H.x, hy = H.y;
+        const hvx = H.vx, hvy = H.vy;
+
+        removeHalogenAtIndex(hi);
+
+        // spawn new molecule at same position (with similar velocity)
+        spawnHalogen(newHalogen, hx, hy, hvx + rand(-0.3,0.3), hvy + rand(-0.3,0.3));
+      }
+
+      return;
+    }
+  }
+
+  // ---------- Drawing ----------
+  function drawTank(){
+    ctx.save();
+    ctx.lineWidth = tank.wall;
+    ctx.strokeStyle = "#6d6d6d";
+    ctx.strokeRect(tank.x, tank.y, tank.w, tank.h);
+    ctx.restore();
+  }
+
+  function drawIon(p){
+    const sp = ION_SPECIES[p.speciesKey];
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = sp.outline;
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.font = "18px system-ui, Segoe UI, Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(prettyIon(sp.label, sp.charge), p.x, p.y);
+    ctx.restore();
+  }
+
+  function drawHalogen(p){
+    const sp = HALOGEN_SPECIES[p.speciesKey];
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = sp.colour;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = sp.outline;
+    ctx.stroke();
+
+    ctx.fillStyle = "#111";
+    ctx.font = "18px system-ui, Segoe UI, Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(toSubscripts(sp.label), p.x, p.y);
+
+    if(p.pickedUp > 0){
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.font = "12px system-ui, Segoe UI, Arial";
+      ctx.fillText(`${p.pickedUp}/2`, p.x, p.y + p.r - 10);
+    }
+    ctx.restore();
+  }
+
+  function drawHint(){
+    if(!document.getElementById('showHints').checked) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.strokeStyle = "rgba(0,0,0,0.15)";
+    ctx.lineWidth = 1;
+    const boxW = 320, boxH = 56;
+    const x = tank.x + 18;
+    const y = tank.y + 18;
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#111";
+    ctx.font = "13px system-ui, Segoe UI, Arial";
+    ctx.fillText("Reactivity:  Cl₂  >  Br₂  >  I₂", x + 12, y + 22);
+    ctx.fillText("More reactive halogen displaces less reactive halide.", x + 12, y + 40);
+    ctx.restore();
+  }
+
+  // ---------- Animation ----------
+  function tick(){
+    const trails = document.getElementById('showTrails').checked;
+    if(!trails){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--water').trim() || "#c9f4f7";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    } else {
+      ctx.fillStyle = "rgba(201, 244, 247, 0.08)";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    }
+
+    drawTank();
+    drawHint();
+
+    if(!paused){
+      for(const p of ions){
+        p.vx += rand(-0.08, 0.08);
+        p.vy += rand(-0.08, 0.08);
+        const maxV = 1.7;
+        p.vx = Math.max(-maxV, Math.min(maxV, p.vx));
+        p.vy = Math.max(-maxV, Math.min(maxV, p.vy));
+        p.x += p.vx;
+        p.y += p.vy;
+        bounceInTank(p);
+      }
+
+      for(const p of halogens){
+        p.vx += rand(-0.06, 0.06);
+        p.vy += rand(-0.06, 0.06);
+        const maxV = 1.3;
+        p.vx = Math.max(-maxV, Math.min(maxV, p.vx));
+        p.vy = Math.max(-maxV, Math.min(maxV, p.vy));
+        p.x += p.vx;
+        p.y += p.vy;
+        bounceInTank(p);
+      }
+
+      tryDisplacement();
+    }
+
+    for(const p of ions) drawIon(p);
+    for(const p of halogens) drawHalogen(p);
+
+    requestAnimationFrame(tick);
+  }
+
+  // roundRect polyfill
+  if(!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+      r = Math.min(r, w/2, h/2);
+      this.moveTo(x+r, y);
+      this.arcTo(x+w, y, x+w, y+h, r);
+      this.arcTo(x+w, y+h, x, y+h, r);
+      this.arcTo(x, y+h, x, y, r);
+      this.arcTo(x, y, x+w, y, r);
+      this.closePath();
+      return this;
+    };
+  }
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

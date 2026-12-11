@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Atom Sort: Metals and Non-metals</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(180deg, #eef5ff 0%, #f9fbff 100%);
+    overflow: hidden;
+  }
+
+  .game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  .title {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 28px;
+    font-weight: bold;
+    color: #1f2d3d;
+    z-index: 20;
+    text-align: center;
+  }
+
+  .subtitle {
+    position: absolute;
+    top: 48px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 16px;
+    color: #46576a;
+    z-index: 20;
+    text-align: center;
+  }
+
+  .controls {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    display: flex;
+    gap: 10px;
+    z-index: 30;
+  }
+
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 10px;
+    background: #1f2d3d;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .btn:hover {
+    background: #30465f;
+  }
+
+  .score {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    z-index: 30;
+    font-size: 18px;
+    font-weight: bold;
+    color: #1f2d3d;
+  }
+
+  .progress {
+    position: absolute;
+    left: 16px;
+    top: 40px;
+    z-index: 30;
+    font-size: 16px;
+    color: #31465f;
+    font-weight: bold;
+  }
+
+  .stage {
+    position: absolute;
+    left: 50%;
+    top: 78px;
+    transform: translateX(-50%);
+    z-index: 40;
+    font-size: 16px;
+    font-weight: bold;
+    color: #31465f;
+    text-align: center;
+  }
+
+  .small-note {
+    position: absolute;
+    left: 50%;
+    top: 102px;
+    transform: translateX(-50%);
+    z-index: 40;
+    font-size: 13px;
+    color: #5a6c7d;
+    text-align: center;
+  }
+
+  .round-result {
+    position: absolute;
+    left: 50%;
+    top: 132px;
+    transform: translateX(-50%);
+    z-index: 50;
+    font-size: 22px;
+    font-weight: bold;
+    color: #223244;
+    background: rgba(255,255,255,0.92);
+    border: 2px solid #1f2d3d;
+    border-radius: 14px;
+    padding: 14px 22px;
+    display: none;
+  }
+
+  .zone {
+    position: absolute;
+    top: 160px;
+    bottom: 170px;
+    width: 25%;
+    border: 4px dashed rgba(0,0,0,0.15);
+    border-radius: 24px;
+    padding: 20px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+
+  .zone.metals {
+    left: 2%;
+    background: rgba(100,149,237,0.08);
+  }
+
+  .zone.nonmetals {
+    right: 2%;
+    background: rgba(255,140,140,0.08);
+  }
+
+  .zone.highlight {
+    background: rgba(255,255,255,0.55);
+    border-color: rgba(0,0,0,0.35);
+  }
+
+  .zone h2 {
+    margin: 0;
+    text-align: center;
+    font-size: 30px;
+  }
+
+  .zone p {
+    text-align: center;
+    color: #555;
+    margin-top: 8px;
+  }
+
+  .centre-panel {
+    position: absolute;
+    top: 160px;
+    bottom: 170px;
+    left: 28%;
+    right: 28%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .atom-panel {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .prompt {
+    font-size: 22px;
+    font-weight: bold;
+    margin-bottom: 16px;
+    color: #223244;
+  }
+
+  .atom-svg-wrap {
+    width: 420px;
+    height: 420px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .cards-row {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    width: 900px;
+    max-width: calc(100vw - 40px);
+    height: 130px;
+  }
+
+  .card {
+    position: absolute;
+    width: 150px;
+    height: 100px;
+    background: white;
+    border: 3px solid #1f2d3d;
+    border-radius: 14px;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.12);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    cursor: grab;
+    user-select: none;
+    transition:
+      left 0.25s ease,
+      top 0.25s ease,
+      transform 0.15s ease,
+      box-shadow 0.15s ease,
+      border-color 0.2s ease,
+      background 0.2s ease,
+      opacity 0.2s ease;
+    z-index: 5;
+  }
+
+  .card.dragging {
+    transition: none;
+    cursor: grabbing;
+    z-index: 1000;
+    box-shadow: 0 14px 28px rgba(0,0,0,0.22);
+    transform: scale(1.05);
+  }
+
+  .card.correct-choice {
+    border-color: #13b24b;
+    background: #f3fff7;
+  }
+
+  .card.disabled {
+    opacity: 0.65;
+  }
+
+  .card-symbol {
+    font-size: 34px;
+    font-weight: bold;
+    color: #111;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .card-name {
+    font-size: 15px;
+    text-align: center;
+    color: #333;
+    padding: 0 6px;
+  }
+
+  .feedback {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2000;
+  }
+
+  .tick-marker,
+  .cross-marker {
+    position: absolute;
+    font-weight: bold;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    text-shadow: 0 8px 18px rgba(0,0,0,0.18);
+    pointer-events: none;
+  }
+
+  .tick-marker {
+    font-size: 110px;
+    color: #13b24b;
+  }
+
+  .cross-marker {
+    font-size: 110px;
+    color: #d62828;
+  }
+
+  .tick-marker.show,
+  .cross-marker.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <div class="title">Which element is this atom?</div>
+  <div class="subtitle">Pick up the correct card, then drag it to Metal or Non-metal.</div>
+  <div class="score" id="score">Score: 0 / 10</div>
+  <div class="progress" id="progress">Atom 1 of 5</div>
+  <div class="stage" id="stageText">Stage 1: Pick up the correct atom card</div>
+  <div class="small-note">Boron and silicon are left out here because they are metalloids.</div>
+  <div class="round-result" id="roundResult"></div>
+
+  <div class="controls">
+    <button class="btn" onclick="startNewRound()">New round</button>
+    <button class="btn" onclick="resetGame()">Reset score</button>
+  </div>
+
+  <div class="zone metals" id="metalsZone">
+    <h2>Metals</h2>
+    <p>Drop the chosen card here if it is a metal</p>
+  </div>
+
+  <div class="centre-panel">
+    <div class="atom-panel">
+      <div class="prompt">Identify this atom</div>
+      <div class="atom-svg-wrap" id="atomWrap"></div>
+    </div>
+  </div>
+
+  <div class="zone nonmetals" id="nonmetalsZone">
+    <h2>Non-metals</h2>
+    <p>Drop the chosen card here if it is a non-metal</p>
+  </div>
+
+  <div class="cards-row" id="cardsRow"></div>
+
+  <div class="feedback">
+    <div class="tick-marker" id="tickMarker">✓</div>
+    <div class="cross-marker" id="crossMarker">✗</div>
+  </div>
+</div>
+
+<script>
+const first20 = [
+  { number: 1,  symbol: "H",  name: "Hydrogen",   shells: [1],       category: "nonmetal" },
+  { number: 2,  symbol: "He", name: "Helium",     shells: [2],       category: "nonmetal" },
+  { number: 3,  symbol: "Li", name: "Lithium",    shells: [2,1],     category: "metal" },
+  { number: 4,  symbol: "Be", name: "Beryllium",  shells: [2,2],     category: "metal" },
+  { number: 5,  symbol: "B",  name: "Boron",      shells: [2,3],     category: "metalloid" },
+  { number: 6,  symbol: "C",  name: "Carbon",     shells: [2,4],     category: "nonmetal" },
+  { number: 7,  symbol: "N",  name: "Nitrogen",   shells: [2,5],     category: "nonmetal" },
+  { number: 8,  symbol: "O",  name: "Oxygen",     shells: [2,6],     category: "nonmetal" },
+  { number: 9,  symbol: "F",  name: "Fluorine",   shells: [2,7],     category: "nonmetal" },
+  { number: 10, symbol: "Ne", name: "Neon",       shells: [2,8],     category: "nonmetal" },
+  { number: 11, symbol: "Na", name: "Sodium",     shells: [2,8,1],   category: "metal" },
+  { number: 12, symbol: "Mg", name: "Magnesium",  shells: [2,8,2],   category: "metal" },
+  { number: 13, symbol: "Al", name: "Aluminium",  shells: [2,8,3],   category: "metal" },
+  { number: 14, symbol: "Si", name: "Silicon",    shells: [2,8,4],   category: "metalloid" },
+  { number: 15, symbol: "P",  name: "Phosphorus", shells: [2,8,5],   category: "nonmetal" },
+  { number: 16, symbol: "S",  name: "Sulfur",     shells: [2,8,6],   category: "nonmetal" },
+  { number: 17, symbol: "Cl", name: "Chlorine",   shells: [2,8,7],   category: "nonmetal" },
+  { number: 18, symbol: "Ar", name: "Argon",      shells: [2,8,8],   category: "nonmetal" },
+  { number: 19, symbol: "K",  name: "Potassium",  shells: [2,8,8,1], category: "metal" },
+  { number: 20, symbol: "Ca", name: "Calcium",    shells: [2,8,8,2], category: "metal" }
+];
+
+const usableElements = first20.filter(el => el.category !== "metalloid");
+
+const metalsZone = document.getElementById("metalsZone");
+const nonmetalsZone = document.getElementById("nonmetalsZone");
+const cardsRow = document.getElementById("cardsRow");
+const atomWrap = document.getElementById("atomWrap");
+const scoreEl = document.getElementById("score");
+const progressEl = document.getElementById("progress");
+const stageText = document.getElementById("stageText");
+const tickMarker = document.getElementById("tickMarker");
+const crossMarker = document.getElementById("crossMarker");
+const roundResult = document.getElementById("roundResult");
+const game = document.getElementById("game");
+
+let currentTarget = null;
+let currentCards = [];
+let currentDrag = null;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+let score = 0;
+let atomIndex = 0;
+let roundTargets = [];
+
+let stage1Complete = false;
+let stage2Complete = false;
+let chosenCard = null;
+
+let selectionPointAvailable = true;
+let classificationPointAvailable = true;
+let classificationUnlocked = false;
+
+function shuffle(array) {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildRoundTargets() {
+  roundTargets = shuffle(usableElements).slice(0, 5);
+}
+
+function startNewRound() {
+  score = 0;
+  atomIndex = 0;
+  roundResult.style.display = "none";
+  buildRoundTargets();
+  loadCurrentAtom();
+}
+
+function resetGame() {
+  startNewRound();
+}
+
+function loadCurrentAtom() {
+  currentTarget = roundTargets[atomIndex];
+
+  const distractors = shuffle(
+    usableElements.filter(el => el.symbol !== currentTarget.symbol)
+  ).slice(0, 3);
+
+  currentCards = shuffle([currentTarget, ...distractors]);
+
+  stage1Complete = false;
+  stage2Complete = false;
+  chosenCard = null;
+
+  selectionPointAvailable = true;
+  classificationPointAvailable = true;
+  classificationUnlocked = false;
+
+  updateScore();
+  updateProgress();
+  updateStageText();
+  showAtom(currentTarget);
+  buildCards();
+  clearHighlights();
+}
+
+function updateScore() {
+  scoreEl.textContent = `Score: ${score} / 10`;
+}
+
+function updateProgress() {
+  progressEl.textContent = `Atom ${atomIndex + 1} of 5`;
+}
+
+function updateStageText() {
+  if (!classificationUnlocked) {
+    stageText.textContent = "Stage 1: Pick up the correct atom card";
+  } else if (!stage2Complete) {
+    stageText.textContent = "Stage 2: Drag that card to Metal or Non-metal";
+  } else {
+    stageText.textContent = "Completed";
+  }
+}
+
+function showAtom(element) {
+  atomWrap.innerHTML = buildAtomSVG(element.shells);
+}
+
+function buildAtomSVG(shells) {
+  const cx = 210;
+  const cy = 210;
+  const shellRadii = [55, 95, 135, 175];
+
+  let svg = `
+    <svg width="420" height="420" viewBox="0 0 420 420">
+      <rect x="0" y="0" width="420" height="420" fill="transparent"/>
+  `;
+
+  shells.forEach((count, i) => {
+    const r = shellRadii[i];
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#6a88a8" stroke-width="3"/>`;
+    svg += drawElectronsOnShell(cx, cy, r, count, i);
+  });
+
+  svg += `
+      <circle cx="${cx}" cy="${cy}" r="36" fill="#f4c542" stroke="#1f2d3d" stroke-width="3"/>
+      <text x="${cx}" y="${cy + 10}" text-anchor="middle" font-size="42" font-weight="bold" fill="#1f2d3d">?</text>
+    </svg>
+  `;
+  return svg;
+}
+
+function drawElectronsOnShell(cx, cy, r, count, shellIndex) {
+  let out = "";
+
+  if (shellIndex === 0) {
+    if (count >= 1) out += electron(cx, cy - r);
+    if (count >= 2) out += electron(cx, cy + r);
+    return out;
+  }
+
+  const orbitals = [
+    { x: cx,     y: cy - r, type: "top" },
+    { x: cx + r, y: cy,     type: "right" },
+    { x: cx,     y: cy + r, type: "bottom" },
+    { x: cx - r, y: cy,     type: "left" }
+  ];
+
+  const placed = [0, 0, 0, 0];
+  let remaining = count;
+
+  for (let i = 0; i < 4 && remaining > 0; i++) {
+    placed[i]++;
+    remaining--;
+  }
+
+  for (let i = 0; i < 4 && remaining > 0; i++) {
+    if (placed[i] < 2) {
+      placed[i]++;
+      remaining--;
+    }
+  }
+
+  for (let i = 0; i < 4; i++) {
+    if (placed[i] === 1) {
+      out += electron(orbitals[i].x, orbitals[i].y);
+    } else if (placed[i] === 2) {
+      out += electronPair(orbitals[i].x, orbitals[i].y, orbitals[i].type);
+    }
+  }
+
+  return out;
+}
+
+function electronPair(x, y, orbitalType) {
+  const gap = 10;
+  if (orbitalType === "top" || orbitalType === "bottom") {
+    return electron(x - gap, y) + electron(x + gap, y);
+  }
+  return electron(x, y - gap) + electron(x, y + gap);
+}
+
+function electron(x, y) {
+  return `<circle cx="${x}" cy="${y}" r="7" fill="#1f2d3d"/>`;
+}
+
+function buildCards() {
+  cardsRow.innerHTML = "";
+  const rowWidth = Math.min(900, window.innerWidth - 40);
+  const cardWidth = 150;
+  const gap = (rowWidth - (cardWidth * 4)) / 3;
+
+  currentCards.forEach((el, i) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.symbol = el.symbol;
+    card.dataset.category = el.category;
+    card.dataset.startLeft = i * (cardWidth + gap);
+    card.dataset.startTop = 15;
+
+    card.style.left = card.dataset.startLeft + "px";
+    card.style.top = card.dataset.startTop + "px";
+
+    card.innerHTML = `
+      <div class="card-symbol">${el.symbol}</div>
+      <div class="card-name">${el.name}</div>
+    `;
+
+    card.addEventListener("mousedown", startDrag);
+    card.ondragstart = () => false;
+
+    cardsRow.appendChild(card);
+  });
+}
+
+function startDrag(e) {
+  const card = e.currentTarget;
+
+  if (stage2Complete) return;
+  if (classificationUnlocked && chosenCard && card !== chosenCard) return;
+
+  currentDrag = card;
+
+  if (!classificationUnlocked) {
+    if (card.dataset.symbol === currentTarget.symbol) {
+      stage1Complete = true;
+      classificationUnlocked = true;
+      chosenCard = card;
+      chosenCard.classList.add("correct-choice");
+      disableOtherCards(card);
+
+      if (selectionPointAvailable) {
+        score += 1;
+        updateScore();
+      }
+
+      updateStageText();
+      showTickAtCard(card);
+    } else {
+      if (selectionPointAvailable) {
+        selectionPointAvailable = false;
+      }
+      showCrossAtCard(card);
+    }
+  }
+
+  currentDrag.classList.add("dragging");
+
+  const cardRect = card.getBoundingClientRect();
+  const gameRect = game.getBoundingClientRect();
+
+  dragOffsetX = e.clientX - cardRect.left;
+  dragOffsetY = e.clientY - cardRect.top;
+
+  const leftInGame = cardRect.left - gameRect.left;
+  const topInGame = cardRect.top - gameRect.top;
+
+  game.appendChild(card);
+  card.style.left = leftInGame + "px";
+  card.style.top = topInGame + "px";
+
+  document.addEventListener("mousemove", dragMove);
+  document.addEventListener("mouseup", endDrag);
+  e.preventDefault();
+}
+
+function dragMove(e) {
+  if (!currentDrag) return;
+
+  const gameRect = game.getBoundingClientRect();
+  const x = e.clientX - gameRect.left - dragOffsetX;
+  const y = e.clientY - gameRect.top - dragOffsetY;
+
+  currentDrag.style.left = x + "px";
+  currentDrag.style.top = y + "px";
+
+  highlightZones(e.clientX, e.clientY);
+}
+
+function endDrag(e) {
+  if (!currentDrag) return;
+
+  currentDrag.classList.remove("dragging");
+
+  if (!classificationUnlocked) {
+    returnToStart(currentDrag);
+    clearHighlights();
+    stopDragging();
+    return;
+  }
+
+  if (currentDrag !== chosenCard) {
+    returnToStart(currentDrag);
+    clearHighlights();
+    stopDragging();
+    return;
+  }
+
+  if (stage2Complete) {
+    returnToStart(currentDrag);
+    clearHighlights();
+    stopDragging();
+    return;
+  }
+
+  const droppedZone = getDroppedZone(e.clientX, e.clientY);
+  clearHighlights();
+
+  if (!droppedZone) {
+    returnToStart(currentDrag);
+    stopDragging();
+    return;
+  }
+
+  const correctZone =
+    (droppedZone === "metals" && currentTarget.category === "metal") ||
+    (droppedZone === "nonmetals" && currentTarget.category === "nonmetal");
+
+  if (correctZone) {
+    stage2Complete = true;
+    snapCardIntoZone(currentDrag, droppedZone);
+
+    if (classificationPointAvailable) {
+      score += 1;
+      updateScore();
+    }
+
+    updateStageText();
+    showTickAtCard(currentDrag);
+    stopDragging();
+    setTimeout(advanceAfterCompletedAtom, 750);
+    return;
+  }
+
+  if (classificationPointAvailable) {
+    classificationPointAvailable = false;
+  }
+
+  showCrossAtCard(currentDrag);
+  returnToStart(currentDrag);
+  stopDragging();
+}
+
+function disableOtherCards(selectedCard) {
+  const allCards = [...document.querySelectorAll(".card")];
+  allCards.forEach(card => {
+    if (card !== selectedCard) {
+      card.classList.add("disabled");
+    }
+  });
+}
+
+function advanceAfterCompletedAtom() {
+  atomIndex += 1;
+
+  if (atomIndex >= 5) {
+    showRoundResult();
+  } else {
+    loadCurrentAtom();
+  }
+}
+
+function showRoundResult() {
+  stageText.textContent = "Round complete";
+  progressEl.textContent = "Finished";
+  roundResult.textContent = `Round complete: ${score} / 10`;
+  roundResult.style.display = "block";
+  cardsRow.innerHTML = "";
+  atomWrap.innerHTML = "";
+}
+
+function stopDragging() {
+  document.removeEventListener("mousemove", dragMove);
+  document.removeEventListener("mouseup", endDrag);
+  currentDrag = null;
+}
+
+function pointInRect(x, y, rect) {
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
+function getDroppedZone(x, y) {
+  if (pointInRect(x, y, metalsZone.getBoundingClientRect())) return "metals";
+  if (pointInRect(x, y, nonmetalsZone.getBoundingClientRect())) return "nonmetals";
+  return null;
+}
+
+function highlightZones(x, y) {
+  if (!classificationUnlocked || stage2Complete) {
+    metalsZone.classList.remove("highlight");
+    nonmetalsZone.classList.remove("highlight");
+    return;
+  }
+
+  metalsZone.classList.toggle("highlight", pointInRect(x, y, metalsZone.getBoundingClientRect()));
+  nonmetalsZone.classList.toggle("highlight", pointInRect(x, y, nonmetalsZone.getBoundingClientRect()));
+}
+
+function clearHighlights() {
+  metalsZone.classList.remove("highlight");
+  nonmetalsZone.classList.remove("highlight");
+}
+
+function returnToStart(card) {
+  if (!cardsRow.contains(card)) {
+    cardsRow.appendChild(card);
+  }
+  card.style.left = card.dataset.startLeft + "px";
+  card.style.top = card.dataset.startTop + "px";
+}
+
+function snapCardIntoZone(card, zoneName) {
+  const zone = zoneName === "metals" ? metalsZone : nonmetalsZone;
+  const zoneRect = zone.getBoundingClientRect();
+  const gameRect = game.getBoundingClientRect();
+  const cardWidth = 150;
+
+  const left = (zoneRect.left - gameRect.left) + (zoneRect.width - cardWidth) / 2;
+  const top = (zoneRect.top - gameRect.top) + 90;
+
+  card.style.left = left + "px";
+  card.style.top = top + "px";
+}
+
+function showTickAtCard(card) {
+  const gameRect = game.getBoundingClientRect();
+  const rect = card.getBoundingClientRect();
+  const x = rect.left - gameRect.left + rect.width / 2;
+  const y = rect.top - gameRect.top + rect.height / 2;
+
+  tickMarker.style.left = x + "px";
+  tickMarker.style.top = y + "px";
+  tickMarker.classList.add("show");
+
+  setTimeout(() => {
+    tickMarker.classList.remove("show");
+  }, 500);
+}
+
+function showCrossAtCard(card) {
+  const gameRect = game.getBoundingClientRect();
+  const rect = card.getBoundingClientRect();
+  const x = rect.left - gameRect.left + rect.width / 2;
+  const y = rect.top - gameRect.top + rect.height / 2;
+
+  crossMarker.style.left = x + "px";
+  crossMarker.style.top = y + "px";
+  crossMarker.classList.add("show");
+
+  setTimeout(() => {
+    crossMarker.classList.remove("show");
+  }, 650);
+}
+
+window.addEventListener("resize", () => {
+  if (currentTarget && atomIndex < 5) {
+    buildCards();
+  }
+});
+
+startNewRound();
+</script>
+</body>
+</html>
