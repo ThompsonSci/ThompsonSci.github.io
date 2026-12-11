@@ -14,6 +14,7 @@
 
       --metal:#1f6feb;
       --nonmetal:#d12c7a;
+      --electron-cross:#d00000;
 
       --ok:#168a3a;
       --warn:#b35a00;
@@ -220,6 +221,8 @@
 
     /* Atom */
     .atom{
+      --bracket-outset:0px;
+      --bracket-size:calc(244px + 2 * var(--bracket-outset));
       position:absolute;
       width:230px; height:230px;
       transform: translate(-50%, -50%);
@@ -247,9 +250,9 @@
       display:flex;
       align-items:center;
       justify-content:center;
-      background: rgba(255,255,255,.92);
-      border:2px solid rgba(17,17,17,.16);
-      box-shadow: 0 10px 22px rgba(0,0,0,.08);
+      background: radial-gradient(circle at 34% 28%, #ffffff 0%, #fbfdff 62%, #f1f5fa 100%);
+      border:1.5px solid rgba(17,17,17,.13);
+      box-shadow: 0 8px 18px rgba(15,23,42,.09);
       font-weight:950;
       font-size:26px;
       letter-spacing:.2px;
@@ -257,10 +260,10 @@
       line-height:1;
     }
     .nucleus.metal{
-      box-shadow: 0 0 0 3px rgba(31,111,235,.14) inset, 0 10px 22px rgba(0,0,0,.08);
+      box-shadow: 0 0 0 3px rgba(31,111,235,.12) inset, 0 8px 18px rgba(15,23,42,.09);
     }
     .nucleus.nonmetal{
-      box-shadow: 0 0 0 3px rgba(209,44,122,.12) inset, 0 10px 22px rgba(0,0,0,.08);
+      box-shadow: 0 0 0 3px rgba(209,44,122,.11) inset, 0 8px 18px rgba(15,23,42,.09);
     }
 
     .rings{ position:absolute; inset:0; pointer-events:none; z-index:1; }
@@ -269,7 +272,7 @@
       left:50%; top:50%;
       transform: translate(-50%,-50%);
       border-radius:50%;
-      border:4px dashed rgba(17,17,17,.34);
+      border:2px solid rgba(71,85,105,.29);
       opacity:1;
     }
     .ring.shell1{ width:125px; height:125px; }
@@ -286,11 +289,13 @@
       to   { opacity:1;  filter: drop-shadow(0 0 16px rgba(255,184,0,.70)); }
     }
 
-    /* Brackets */
+    /* Give larger shells and their electron marks more room inside the brackets. */
+    .atom[data-shells="3"]{ --bracket-outset:12px; }
+    .atom[data-shells="4"]{ --bracket-outset:30px; }
     .bracket{
       position:absolute;
       left:50%; top:50%;
-      width:244px; height:244px;
+      width:var(--bracket-size); height:var(--bracket-size);
       transform: translate(-50%,-50%);
       pointer-events:none;
       opacity:0;
@@ -304,7 +309,7 @@
     .bracketSub{
       position:absolute;
       left:50%; top:50%;
-      width:244px; height:244px;
+      width:var(--bracket-size); height:244px;
       transform: translate(-50%,-50%);
       pointer-events:none;
       opacity:0;
@@ -326,7 +331,7 @@
     /* Big coefficient (exam option) */
     .bigCoeff{
       position:absolute;
-      left:-50px;
+      right:calc(100% + var(--bracket-outset));
       top:60px;
       font-size:100px;
       font-weight:300;
@@ -343,7 +348,8 @@
     /* Charge */
     .charge{
       position:absolute;
-      right:-26px; top:4px;
+      right:calc(-26px - var(--bracket-outset));
+      top:calc(4px - var(--bracket-outset));
       font-weight:950;
       font-size:26px;
       color:#0b1220;
@@ -381,7 +387,9 @@
     .atom.flyInLeft{ animation: flyInFromLeft .45s ease-out; }
     .atom.flyInRight{ animation: flyInFromRight .45s ease-out; }
 
-    /* Electrons */
+    /* Electrons: clean dot/cross marks centred directly on each shell.
+       The transparent hit-area preserves the existing drag-and-drop targets,
+       while the marks themselves no longer look like buttons sitting in holes. */
     .electron{
       position:absolute;
       width:30px;
@@ -392,41 +400,76 @@
       user-select:none;
       touch-action:none;
       cursor:grab;
-      border:1px solid rgba(17,17,17,.20);
-      box-shadow: 0 10px 22px rgba(0,0,0,.16);
-      background:#fff;
+      border:0;
+      box-shadow:none;
+      background:transparent;
       z-index:10;
       transform: translate(-50%, -50%);
     }
     .electron.dragging{
       cursor:grabbing;
       z-index:50;
-      box-shadow: 0 16px 36px rgba(0,0,0,.22);
-      transform: translate(-50%, -50%) scale(1.06);
+      filter: drop-shadow(0 4px 6px rgba(15,23,42,.24));
+      transform: translate(-50%, -50%) scale(1.12);
     }
-    .electron.locked{ cursor:default; opacity:.98; }
+    .electron.locked{ cursor:default; opacity:1; }
 
     .eglyph{
       display:block;
-      font-weight:1000;
-      font-size:34px;
+      position:relative;
+      width:100%;
+      height:100%;
+      font-size:0;
       line-height:1;
-      transform: translateY(-1.5px);
     }
-    .electron.dot .eglyph{ color:var(--metal); }
-    .electron.cross .eglyph{ color:var(--nonmetal); }
+    /* Centre the visible mark independently of the hidden text character. */
+    .eglyph::before{
+      position:absolute;
+      top:50%;
+      left:50%;
+      transform: translate(-50%, -50%);
+    }
+    .electron.dot .eglyph::before{
+      content:"";
+      display:block;
+      width:10px;
+      height:10px;
+      border-radius:50%;
+      background:linear-gradient(#fff,#fff) center / 55% 18% no-repeat #000;
+      box-shadow: 0 1px 2px rgba(15,23,42,.22);
+    }
+    .electron.cross .eglyph::before{
+      content:"";
+      display:block;
+      width:11px;
+      height:11px;
+      background:
+        linear-gradient(45deg, transparent 43%, var(--electron-cross) 43%, var(--electron-cross) 57%, transparent 57%),
+        linear-gradient(-45deg, transparent 43%, var(--electron-cross) 43%, var(--electron-cross) 57%, transparent 57%);
+    }
 
     .electron.inner{
-      width:22px;
-      height:22px;
-      box-shadow: 0 8px 18px rgba(0,0,0,.12);
+      width:30px;
+      height:30px;
       cursor:default;
-      background: rgba(255,255,255,.96);
+      background:transparent;
     }
-    .electron.inner .eglyph{
-      font-size:18px;
-      transform: translateY(-1.2px);
-      color:#3b4452 !important;
+    .electron.inner.dot .eglyph::before{
+      content:"";
+      display:block;
+      width:7px;
+      height:7px;
+      border-radius:50%;
+      box-shadow:none;
+    }
+    .electron.inner.cross .eglyph::before{
+      content:"";
+      display:block;
+      width:9px;
+      height:9px;
+      background:
+        linear-gradient(45deg, transparent 42%, var(--electron-cross) 42%, var(--electron-cross) 58%, transparent 58%),
+        linear-gradient(-45deg, transparent 42%, var(--electron-cross) 42%, var(--electron-cross) 58%, transparent 58%);
     }
 
     /* Inner hide mode */
@@ -572,13 +615,17 @@
     return 1;
   }
 
-  // Hund-style order: top, right, bottom, left, then pair top, right, bottom, left
+  // Hund-style order: top, right, bottom, left, then pair top, right, bottom, left.
+  // Use a fixed tangential gap and calculate the radial coordinate with Pythagoras.
+  // This puts every electron centre exactly on the shell circumference, with
+  // consistent spacing at the top, bottom and sides.
   function pairedOctetSlots(cx, cy, r){
-    const d = 10;
-    const top    = [{ x: cx - d, y: cy - r }, { x: cx + d, y: cy - r }];
-    const right  = [{ x: cx + r, y: cy - d }, { x: cx + r, y: cy + d }];
-    const bottom = [{ x: cx - d, y: cy + r }, { x: cx + d, y: cy + r }];
-    const left   = [{ x: cx - r, y: cy - d }, { x: cx - r, y: cy + d }];
+    const spread = Math.min(9, r * 0.14);
+    const radial = Math.sqrt(Math.max(0, r * r - spread * spread));
+    const top    = [{x:cx-spread,y:cy-radial},{x:cx+spread,y:cy-radial}];
+    const right  = [{x:cx+radial,y:cy-spread},{x:cx+radial,y:cy+spread}];
+    const bottom = [{x:cx-spread,y:cy+radial},{x:cx+spread,y:cy+radial}];
+    const left   = [{x:cx-radial,y:cy-spread},{x:cx-radial,y:cy+spread}];
     return [ top[0], right[0], bottom[0], left[0], top[1], right[1], bottom[1], left[1] ];
   }
   function duetSlots(cx, cy, r){
@@ -596,6 +643,37 @@
       slots[shellN] = pairedOctetSlots(atom.cx, atom.cy, R[shellN]).map(p => ({...p, occupiedBy:null}));
     }
     return slots;
+  }
+
+  // Keep shell rings and electrons in one shared stage coordinate system.
+  // The atom centre (atom.cx / atom.cy) is also the centre of every ring.
+  // Read each ring's untransformed CSS dimensions and calculate the radius
+  // to the centre of its stroke. This avoids converting screen coordinates
+  // back into stage coordinates, which introduced a vertical offset at the
+  // top and bottom of the shells.
+  function syncShellSlotsToRings(atom){
+    const slots = {1:[],2:[],3:[],4:[]};
+
+    for (const shellN of [1,2,3,4]){
+      const ring = atom.ringEls?.[shellN];
+      if (!ring) continue;
+
+      const style = getComputedStyle(ring);
+      // Computed dimensions remain available when an inner ring is hidden.
+      const width = ring.offsetWidth || parseFloat(style.width) || 0;
+      const height = ring.offsetHeight || parseFloat(style.height) || 0;
+      const borderX = parseFloat(style.borderLeftWidth) || 0;
+      const borderY = parseFloat(style.borderTopWidth) || 0;
+      const radiusX = width / 2 - borderX / 2;
+      const radiusY = height / 2 - borderY / 2;
+      const radius = Math.min(radiusX, radiusY);
+
+      const points = shellN === 1
+        ? duetSlots(atom.cx, atom.cy, radius)
+        : pairedOctetSlots(atom.cx, atom.cy, radius);
+      slots[shellN] = points.map(p => ({...p, occupiedBy:null}));
+    }
+    atom.shellSlots = slots;
   }
 
   function nearestFreeSlot(atom, shellN, x, y){
@@ -835,6 +913,7 @@ function revealAllRows(){
   function makeAtomEl(atom){
     const wrap = document.createElement("div");
     wrap.className = "atom";
+    wrap.dataset.shells = atom.maxShell;
     wrap.style.left = atom.cx + "px";
     wrap.style.top  = atom.cy + "px";
 
@@ -1237,6 +1316,7 @@ function revealAllRows(){
       atoms.push(atom);
       atomsById.set(atom.id, atom);
       makeAtomEl(atom);
+      syncShellSlotsToRings(atom);
     }
 
     for (let i=0;i<targetA;i++){
@@ -1264,6 +1344,7 @@ function revealAllRows(){
       atoms.push(atom);
       atomsById.set(atom.id, atom);
       makeAtomEl(atom);
+      syncShellSlotsToRings(atom);
     }
 
     // Electrons: inner shells (locked dots) for all atoms
@@ -1277,8 +1358,8 @@ function revealAllRows(){
             currentAtomId: atom.id,
             shellN,
             slotIndex: i,
-            type: "dot",
-            char: "•",
+            type: atom.role === "cation" ? "dot" : "cross",
+            char: atom.role === "cation" ? "•" : "×",
             locked: true,
             isInner: true
           });
@@ -1472,6 +1553,8 @@ function revealAllRows(){
 
     makeAtomEl(cation);
     makeAtomEl(anion);
+    syncShellSlotsToRings(cation);
+    syncShellSlotsToRings(anion);
 
     // inner electrons (optional, obey hideInner)
     for (const atom of atoms){
@@ -1484,8 +1567,8 @@ function revealAllRows(){
             currentAtomId: atom.id,
             shellN,
             slotIndex: i,
-            type: "dot",
-            char: "•",
+            type: atom.role === "cation" ? "dot" : "cross",
+            char: atom.role === "cation" ? "•" : "×",
             locked: true,
             isInner: true
           });
@@ -1572,6 +1655,7 @@ function revealAllRows(){
           oldOcc[shellN] = atom.shellSlots[shellN].map(s => s.occupiedBy);
         }
         atom.shellSlots = buildShellSlots(atom);
+        syncShellSlotsToRings(atom);
         for (const shellN of [1,2,3,4]){
           const occ = oldOcc[shellN];
           for (let k=0;k<occ.length;k++){
@@ -1608,6 +1692,7 @@ function revealAllRows(){
         oldOcc[shellN] = atom.shellSlots[shellN].map(s => s.occupiedBy);
       }
       atom.shellSlots = buildShellSlots(atom);
+      syncShellSlotsToRings(atom);
 
       for (const shellN of [1,2,3,4]){
         const occ = oldOcc[shellN];
@@ -1651,7 +1736,13 @@ function revealAllRows(){
   renderTiles();
 
   resetBtn.addEventListener("click", () => {
-    createScene(selectedMetal, selectedNonmetal);
+    drag = null;
+    clearStage();
+    stackedMode = false;
+    toggleStackBtn.textContent = "Show exam format";
+    formulaOut.textContent = "—";
+    updateProgressUI();
+    updateStatusPill();
   });
 
   toggleInnerBtn.addEventListener("click", () => {
