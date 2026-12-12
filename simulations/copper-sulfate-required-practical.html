@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Making copper sulfate crystals · AQA GCSE Chemistry</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f7;color:#153048;font:16px/1.45 system-ui,sans-serif}
+header,main{max-width:980px;margin:auto;padding:0 16px}header{padding-top:23px;padding-bottom:15px}
+header p{margin:0 0 4px;color:#086e77;font-size:.8rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(25px,5vw,42px);line-height:1.08;letter-spacing:-.035em}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:9px}
+button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid #247fe3;outline-offset:3px}
+nav button{border:1px solid #c9d8e2;background:white;color:#294457;border-radius:10px;padding:9px 5px;font-weight:700;font-size:clamp(.8rem,2.8vw,1rem)}
+nav button[aria-current="step"]{color:#fff;background:#095e68;border-color:#095e68}
+nav button:disabled{opacity:.58;cursor:default}
+.lab{border:1px solid #cbdce6;border-radius:15px;overflow:hidden;background:white;box-shadow:0 12px 35px #1530480b}
+canvas{display:block;width:100%;aspect-ratio:760/420;background:#f7fbfd}
+.controls{padding:12px 15px 13px;border-top:1px solid #dce8ed}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#action,#reset{min-height:44px;padding:8px 15px;border:0;border-radius:8px;font-weight:700}
+#action{background:#075f69;color:white}#action:disabled{background:#e7eef3;color:#365064;cursor:default}
+#reset{background:#edf3f7;color:#24455e}#status{margin:8px 0 0;color:#24465b;min-height:1.45em}
+.key{display:flex;align-items:center;gap:8px 17px;flex-wrap:wrap;padding:8px 2px 16px;color:#365469;font-size:.79rem}
+.key span{display:flex;align-items:center;gap:6px}.chip{display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid #62869e;background:#b8def13b}
+.chip.sulfate{border-color:#9277ad;background:#aa85d132}.chip.solid{background:#252b35;border-color:#252b35}.chip.crystal{border-radius:3px;background:#167ec6;border-color:#1163a1;transform:rotate(25deg)}
+</style>
+</head>
+<body>
+<header><p>AQA GCSE Chemistry · Required practical</p><h1>Making copper sulfate crystals</h1></header>
+<main>
+<nav aria-label="Practical stages">
+<button data-stage="1">1 · React</button><button data-stage="2">2 · Filter</button><button data-stage="3">3 · Crystallise</button>
+</nav>
+<section class="lab" aria-label="Interactive practical">
+<canvas id="scene" role="img" aria-label="Lab apparatus and a simplified moving particle model"></canvas>
+<div class="controls"><div class="row"><button id="action"></button><button id="reset">Reset</button></div><p id="status" role="status"></p></div>
+</section>
+<div class="key" aria-label="Particle key"><span><i class="chip"></i>Dissolved ion</span><span><i class="chip sulfate"></i>Whole sulfate ion</span><span><i class="chip solid"></i>Solid copper(II) oxide</span><span><i class="chip crystal"></i>Copper sulfate crystal</span></div>
+</main>
+<script>
+const scene = document.querySelector('#scene');
+const ctx = scene.getContext('2d');
+const action = document.querySelector('#action');
+const status = document.querySelector('#status');
+const tabs = [...document.querySelectorAll('[data-stage]')];
+const glass = '#53758a';
+const W = 760, H = 420;
+const mix = (a,b,t) => a+(b-a)*t;
+const clamp = t => Math.max(0,Math.min(1,t));
+const smooth = t => {t=clamp(t);return t*t*(3-2*t);};
+const scale = () => {
+  const factor = Math.min(devicePixelRatio || 1, 3);
+  const width = Math.round(scene.clientWidth * factor);
+  scene.width = width;
+  scene.height = Math.round(width * H/W);
+};
+new ResizeObserver(scale).observe(scene);
+scale();
+
+const initial = () => ({stage:1,furthest:1,react:'cold',count:0,filter:'ready',crystals:'ready',motion:null});
+let state = initial();
+let clock = 0;
+function path(d,fill,stroke,width=3){
+  const p=new Path2D(d);
+  if(fill){ctx.fillStyle=fill;ctx.fill(p);}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke(p);}
+}
+function ellipse(x,y,rx,ry,fill,stroke,width=2){
+  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,2*Math.PI);
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+}
+function label(value,x,y,size=22,colour='#23455c'){
+  ctx.fillStyle=colour;ctx.font='700 '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(value,x,y);
+}
+function gradient(x,y,x2,y2,...colours){
+  const g=ctx.createLinearGradient(x,y,x2,y2);
+  colours.forEach((c,i)=>g.addColorStop(i/(colours.length-1),c));
+  return g;
+}
+function ion(kind,x,y,alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;
+  if(kind==='h'){
+    ellipse(x,y,11,11,'#f39a7733','#ba664d',1.4);label('H⁺',x,y,13,'#813723');
+  }else if(kind==='cu'){
+    ellipse(x,y,14,14,'#51a9ee38','#287bb1',1.4);label('Cu²⁺',x,y,12,'#144d76');
+  }else{
+    ellipse(x,y,16,16,'#ac8bd132','#8564a4',1.4);label('SO₄²⁻',x,y,10,'#674586');
+  }
+  ctx.restore();
+}
+function drift(x,y,i,amount=8){
+  const phase = i * 2.399;
+  return [
+    x + amount * (.75 * Math.sin(clock * 3.1 + phase) + .25 * Math.sin(clock * 5.3 + i)),
+    y + amount * (.56 * Math.sin(clock * 3.7 + phase) + .24 * Math.cos(clock * 5.8 + i))
+  ];
+}
+function powder(x,y,fall=1,alpha=1,spread=1){
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  for(let i=0;i<52;i++){
+    const grainProgress=clamp((fall-i*.004)/.78);
+    if(grainProgress===0) continue;
+    const sideways=Math.sin(i*2.399);
+    const drop=grainProgress**1.55;
+    const offset=sideways*(6+((i*13)%30))*spread;
+    const depth=1+(i*7)%14;
+    const grainX=x+offset*mix(.35,1,drop)+Math.sin(grainProgress*Math.PI*2+i)*3;
+    const grainY=y-(1-drop)*225-depth*spread;
+    const size=(1.15+i%4*.52)*Math.sqrt(spread);
+    ellipse(grainX,grainY,size,size*.75,i%5===0?'#4b535c':'#252b35');
+  }
+  ctx.restore();
+}
+function solidCuO(alpha){
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  path('M413 294 Q481 288 545 259',null,'#7692a3',2);
+  path('M555 177 H702 Q712 177 712 187 V276 Q712 286 702 286 H555 Q545 286 545 276 V187 Q545 177 555 177Z',
+    '#f6fbfd','#a6becb',2);
+  label('Inside solid CuO',629,198,16);
+  for(let row=0;row<2;row++){
+    for(let col=0;col<4;col++){
+      const isCopper=(row+col)%2===0;
+      const x=584+30*col;
+      const y=231+29*row;
+      ellipse(x,y,14,14,isCopper?'#155a86':'#38414d','#1c3142',1.5);
+      label(isCopper?'Cu²⁺':'O²⁻',x,y,11,'#fff');
+    }
+  }
+  ctx.restore();
+}
+function crystal(x,y,s=1){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  path('M-21 3 L-9 -22 L11 -17 L23 2 L10 20 L-12 17Z','#167eca','#0e5894',2);
+  path('M-9 -22 L-4 0 L-21 3 M-4 0 L23 2 M-4 0 L10 20',null,'#a5e8ff',2);
+  path('M-9 -22 L11 -17 L23 2 L-4 0Z','#35a7e4a0');
+  ctx.restore();
+}
+function stand(warm){
+  path('M207 386 H553 Q570 386 570 398 H190 Q190 386 207 386Z','#d8e3e9','#9ab0bd',2);
+  path('M241 312 L208 386 M519 312 L552 386 M464 312 L481 383',null,'#728898',7);
+  path('M228 310 H532',null,'#47677b',8);
+  for(let x=241;x<527;x+=14)path(`M${x} 306 l-6 8`,null,'#b6c6ce',1);
+  path('M380 374 Q415 378 435 389 Q460 401 478 391',null,'#566879',4);
+  path('M359 381 Q380 373 402 381 L408 388 H352Z','#637b8b','#415a6b',2);
+  path('M373 345 H387 V380 H373Z',gradient(373,0,387,0,'#6e8a9a','#e0ecf2','#7994a3'),'#4e6c81',2);
+  if(warm){
+    const sway=Math.sin(clock*16)*4;
+    ellipse(380,331,39,29,'#47adf018');
+    path(`M380 347 C352 338 367 317 ${380+sway} 300 C385 319 406 335 380 347Z`,
+      gradient(0,300,0,347,'#bff6ff','#40a7f7','#1172d5'),'#1d6dbe',2);
+    path('M380 343 Q371 337 380 328 Q390 337 380 343Z','#b6e9ff');
+  }
+}
+function beaker(x,y,w,h,level,blue,contents){
+  ctx.save();ctx.translate(x,y);
+  const outline=`M-9 0 L0 10 V${h-15} Q0 ${h} 16 ${h} H${w-16} Q${w} ${h} ${w} ${h-15} V0`;
+  path(outline,gradient(0,0,w,0,'#dcecf37a','#ffffff27','#bdd9e66a'),glass,3);
+  const line=h*(1-level);
+  if(level>0){
+    path(`M4 ${line} Q${w/2} ${line+10} ${w-4} ${line} V${h-15} Q${w-4} ${h-4} ${w-16} ${h-4} H16 Q4 ${h-4} 4 ${h-15}Z`,
+      gradient(0,line,0,h,blue?'#91d5f4a0':'#eaf6fa90',blue?'#499cd7a0':'#ccE6f2a0'));
+    path(`M4 ${line} Q${w/2} ${line+10} ${w-4} ${line}`,null,blue?'#4193c5':'#9abbcc',2);
+  }
+  if(contents)contents();
+  path(`M-9 0 Q${w/2} 9 ${w} 0`,null,glass,3);
+  path(`M12 21 V${h-22}`,null,'#ffffffa8',4);
+  for(let i=1;i<=4;i++)path(`M${w-22} ${i*h/6} h${i%2?10:15}`,null,'#67889e',2);
+  ctx.restore();
+}
+const acid = [[35,116],[73,150],[114,116],[155,150],[194,116],[237,150],
+              [29,179],[112,184],[191,185],[235,116],[73,116],[154,116]];
+const sulfates = [[33,146],[111,149],[193,149],[71,185],[153,186],[236,186]];
+const copper = acid.slice(0,6);
+const ionsPerPortion = 2;
+function reaction(){
+  const {react,count}=state;
+  const reacting=react==='stirring'&&count<3;
+  const t=progress();
+  const heading = count === 0 ? 'Dilute sulfuric acid · 40 cm³' : 'Copper sulfate solution';
+  label(heading,380,39,25);
+  const heating = react === 'heating' || react === 'warm';
+  stand(heating);
+  if (heating || react === 'off' && count === 0) {
+    const temperature = react === 'heating' ? Math.round(mix(20, 90, smooth(t))) : 90;
+    label(react === 'off' ? 'Burner off' : 'Acid temperature', 620, 176, 20);
+    label('~' + temperature + ' °C', 620, 218, 32, '#975322');
+  }
+  beaker(240,85,280,223,.61,count>0,()=>{
+    sulfates.forEach(([x,y],i)=>ion('s',...drift(x,y,i,heating?21:16)));
+    acid.forEach(([x,y],i)=>{
+      if(i<count*ionsPerPortion*2)return;
+      const [a,b]=drift(x,y,i,heating?23:18);
+      if(reacting&&i<(count+1)*ionsPerPortion*2){
+        if(t<.54)ion('h',mix(a,116+i%4*16,smooth(t/.54)),mix(b,203,smooth(t/.54)),1-smooth((t-.40)/.14));
+      }else ion('h',a,b);
+    });
+    copper.slice(0,count*ionsPerPortion).forEach(([x,y],i)=>ion('cu',...drift(x,y,i+4,18)));
+    if(react==='added'||react==='excess'||(react==='stirring'&&(!reacting||t<.54))){
+      const fall=react==='added'?t:1;
+      const opacity=reacting?1-smooth((t-.43)/.11):1;
+      powder(140,218,fall,opacity);
+    }
+    if(reacting&&t>=.48){
+      const nextCopper=copper.slice(count*ionsPerPortion,(count+1)*ionsPerPortion);
+      nextCopper.forEach(([x,y],i)=>{
+        const travel=smooth((t-.48)/.49);
+        ion('cu',mix(129+i*22,x,travel),mix(199,y,travel),smooth((t-.48)/.15));
+      });
+      ctx.save();ctx.globalAlpha=Math.sin(Math.PI*clamp((t-.46)/.49));
+      label('H₂O',149,179-42*smooth((t-.46)/.49),17,'#296887');ctx.restore();
+    }
+    const tilt=react==='stirring'?Math.sin(t*20)*17:0;
+    path(`M207 -28 L${170+tilt} 141`,null,'#87a6b177',8);
+    path(`M205 -28 L${168+tilt} 141`,null,'#ffffffbb',2);
+  });
+  if(react==='added' || react==='stirring' || react==='excess'){
+    const opacity=react==='added'?smooth((t-.6)/.4):reacting?1-smooth((t-.43)/.11):1;
+    solidCuO(opacity);
+  }
+}
+const slurryPoints=Array.from({length:12},(_,i)=>[95+i%4*27,157+Math.floor(i/4)*22]);
+const flaskPoints=Array.from({length:12},(_,i)=>[307+i%6*29,329+Math.floor(i/6)*37]);
+const kinds=Array.from({length:12},(_,i)=>i<6?'cu':'s');
+const funnelEntry = [[182,149],[233,96],[321,99]];
+const filterPaper = [380,143];
+
+function pointAlong(points, position){
+  const j=Math.min(points.length-2,Math.floor(position));
+  const [x,y]=points[j];
+  const [nextX,nextY]=points[j+1];
+  return [mix(x,nextX,position-j),mix(y,nextY,position-j)];
+}
+
+function filterPowder(t){
+  for(let i=0;i<52;i++){
+    const offset=Math.sin(i*2.399)*(6+(i*13)%30)*.62;
+    const start=[143+offset,217-(i*7)%9];
+    const finish=[filterPaper[0]+offset*.62,filterPaper[1]+(i%5)-2];
+    const points=[start,...funnelEntry,finish];
+    const travel=smooth((t-(i%12)*.022)/.755)*7;
+    const [x,y]=pointAlong(points,Math.min(points.length-1,travel));
+    const size=.9+i%4*.38;
+    ellipse(x,y,size,size*.8,i%5===0?'#4b535c':'#252b35');
+  }
+}
+
+function filter(){
+  const t=state.filter==='done'?1:state.filter==='flow'?progress():0;
+  label('Filter off excess copper(II) oxide',380,30,25);
+  path('M563 60 V385 M526 386 H607 M388 105 H563',null,'#78909f',8);
+  ellipse(563,105,10,10,'#526f81','#344f64',2);
+  beaker(79,111,112,113,.68*(1-t),true);
+  label('Mixture',136,243,20);
+  const flask='M352 200 V248 L278 354 Q260 387 301 390 H459 Q500 387 482 354 L408 248 V200';
+  path(flask,gradient(275,0,485,0,'#d8ecf47c','#ffffff4f','#c4e0ec90'),glass,3);
+  if(t>.13){
+    const level=mix(387,306,smooth((t-.13)/.87));
+    const edge=Math.max(281,352-(level-248)*.69);
+    path(`M${edge} ${level} Q380 ${level+5} ${760-edge} ${level} L478 364 Q487 383 459 386 H301 Q273 383 282 364Z`,'#88c9ef9c');
+    path(`M${edge} ${level} Q380 ${level+5} ${760-edge} ${level}`,null,'#63a9d1',2);
+  }
+  path('M349 200 Q380 204 411 200',null,glass,4);
+  path('M278 75 L373 164 V208 H387 V164 L482 75Z','#d0e8f38a',glass,3);
+  path('M292 80 L380 155 L468 80 Q380 91 292 80Z','#ffffff','#8a9eab',2);
+  if(t>0&&t<1){
+    path('M182 149 L233 96 L321 99 L380 143',null,'#48a6d28c',7);
+    for(let i=0;i<3;i++){
+      const p=(t*5+i/3)%1;
+      ellipse(380,169+p*93,3.5,5,'#4ca2d5');
+    }
+  }
+  filterPowder(t);
+  kinds.forEach((kind,i)=>{
+    const p=smooth((t-i*.022)/.755);
+    const [sx,sy]=slurryPoints[i];
+    const [fx,fy]=flaskPoints[i];
+    const points=[[sx,sy],...funnelEntry,filterPaper,[380,222],[380,302],[fx,fy]];
+    const [x,y]=pointAlong(points,p*(points.length-1));
+    ion(kind,...drift(x,y,i,p===0?5:p===1?9:0),p>0&&p<.9?.83:1);
+  });
+  if(t>.43){
+    label('Residue',539,146,21);
+    path('M493 147 L404 139',null,'#8aa3b3',2);
+  }
+  if(t>.65) label('Blue filtrate',613,348,22);
+}
+function vapour(x,y,t){
+  for(let i=0;i<4;i++){
+    const p=(t*1.1+i*.25)%1;
+    const a=Math.sin(p*Math.PI)*.75;
+    ctx.save();ctx.globalAlpha=a;
+    label('H₂O',x+i*55+Math.sin(p*4)*10,y-p*65,16,'#477c98');
+    ctx.restore();
+  }
+}
+function dish(x,y,w,level,contents){
+  ctx.save();ctx.translate(x,y);
+  path(`M0 0 Q${w/2} -26 ${w} 0 L${w-18} 62 Q${w/2} 94 18 62Z`,'#fcfeff','#66869a',3);
+  if(level){
+    const top=liquidSurface(level);
+    path(`M${top.side} ${top.y} Q${w/2} ${top.y-14} ${w-top.side} ${top.y} L${w-20} 61 Q${w/2} 88 20 61Z`,'#7fc4eb9e');
+  }
+  contents();
+  path(`M0 0 Q${w/2} 29 ${w} 0`,null,'#66869a',3);
+  ctx.restore();
+}
+function liquidSurface(level){return {side:mix(19,8,level),y:mix(57,15,level)};}
+function crystallise(){
+  const phase=state.crystals;
+  const t=progress();
+  if(phase==='ready'||phase==='evap'||phase==='half'){
+    label(phase==='half'?'About half the solution remains':'Gently heat over a water bath',380,37,25);
+    stand(phase==='evap');
+    beaker(240,173,280,133,.63,false);
+    label('Water bath',380,267,20);
+    const level=phase==='half'?.49:phase==='evap'?mix(1,.49,smooth(t)):1;
+    dish(222,101,316,level,()=>{
+      kinds.forEach((kind,i)=>ion(kind,...drift(42+i%6*46,(i<6?25:57)+7*(1-level),i,7)));
+    });
+    if(phase==='evap')vapour(298,90,clock);
+    return;
+  }
+  if(phase==='drying'||phase==='dry'){
+    const move=phase==='dry'?1:smooth(t);
+    label(phase==='dry'?'Pure, dry copper sulfate crystals':'Pat dry between filter papers',380,51,25);
+    path('M214 166 L505 149 L559 283 L269 304Z','#d5e3e9','#879faa',2);
+    path('M220 154 L505 148 L541 271 L250 292Z','#ffffff','#a4b9c4',2);
+    crystal(349,208,.93);crystal(412,216,1.12);
+    const y=mix(-57,-16,move);
+    ctx.save();ctx.translate(0,y);
+    path('M219 160 L503 151 L535 235 L250 253Z','#ffffff50','#9db3c0',2);
+    path('M490 151 L503 151 L510 172Z','#e1ecf1');
+    ctx.restore();
+    return;
+  }
+  const growth=phase==='wet'?1:smooth(t);
+  label(phase==='wet'?'Crystals in the remaining solution':'Cool in a crystallising dish',380,49,25);
+  dish(160,168,440,mix(.85,.5,growth),()=>{
+    const x=Array.from({length:12},(_,i)=>52+i%6*66);
+    kinds.forEach((kind,i)=>{
+      if(i%6>=4){
+        ion(kind,...drift(x[i],i<6?33:57,i,5));
+      }else{
+        const centre=i%6<2?137:233;
+        const [a,b]=drift(x[i],i<6?27:55,i,5);
+        ion(kind,mix(a,centre,growth),mix(b,53,growth),1-smooth((growth-.63)/.37));
+      }
+    });
+    if(growth>.62){
+      const size=mix(.25,1,smooth((growth-.62)/.38));
+      crystal(137,53,size);crystal(233,53,size*1.15);
+    }
+  });
+  label('Leave for at least 24 hours',380,324,22);
+}
+function progress(){return state.motion?clamp((clock-state.motion.start)/state.motion.duration):1;}
+function animate(duration,finish){
+  state.motion={start:performance.now()/1000,duration,finish};
+}
+function go(stage){
+  state.stage=stage;
+  state.furthest=Math.max(stage,state.furthest);
+  update();
+}
+function setButton(text,message,run){
+  action.textContent=text;
+  action.disabled=!run;
+  action.onclick=run?()=>{run();update();}:null;
+  status.textContent=message;
+}
+function addCopperOxide(){
+  state.react='added';
+  animate(.95,()=>{});
+}
+function update(){
+  for(const tab of tabs){
+    const stage=Number(tab.dataset.stage);
+    tab.disabled=stage>state.furthest||!!state.motion;
+    if(stage===state.stage)tab.setAttribute('aria-current','step');
+    else tab.removeAttribute('aria-current');
+  }
+  if(state.stage===1){
+    switch(state.react){
+      case 'cold':return setButton('Heat the acid','Wear eye protection. Heat the dilute acid gently to just below boiling.',()=>{
+        state.react='heating';
+        animate(.85,()=>{state.react='warm';});
+      });
+      case 'heating':return setButton('Heating…','The blue flame is warming the acid.');
+      case 'warm':return setButton('Turn off the Bunsen and add copper oxide','The acid is hot. Switch off the flame and add the first portion of copper(II) oxide.',addCopperOxide);
+      case 'off':return setButton('Add a small spatula of CuO',state.count===3?'The solution is blue. Add one more portion to check whether any acid remains.':'Add black copper(II) oxide powder in small portions.',addCopperOxide);
+      case 'added':return setButton('Stir the mixture','Watch what happens to the black solid when you stir.',state.motion?null:()=>{
+        state.react='stirring';animate(1.8,()=>{
+          if(state.count<3){state.count++;state.react='off';}
+          else state.react='excess';
+        });
+      });
+      case 'stirring':return setButton('Stirring…',state.count<3?'Two H⁺ react with O²⁻ in the solid to form water. Cu²⁺ enters the solution.':'Watch whether the black copper(II) oxide remains.');
+      case 'excess':return setButton('Go to filtration','Black solid remains after stirring. The acid has been used up.',()=>go(2));
+    }
+  }
+  if(state.stage===2){
+    if(state.filter==='ready')return setButton('Pour through the filter','Pour carefully and keep the liquid below the edge of the filter paper.',()=>{
+      state.filter='flow';animate(3.8,()=>{state.filter='done';});
+    });
+    if(state.filter==='flow')return setButton('Filtering…','Watch the black CuO stop on the paper while the dissolved ions pass through.');
+    return setButton('Go to crystallisation','The black solid is the residue. The blue solution in the flask is the filtrate.',()=>go(3));
+  }
+  switch(state.crystals){
+    case 'ready':return setButton('Heat the filtrate gently','Transfer the filtrate to an evaporating basin and heat it over a water bath.',()=>{
+      state.crystals='evap';animate(1.35,()=>{state.crystals='half';});
+    });
+    case 'evap':return setButton('Evaporating…','Water leaves the basin. The dissolved ions get closer together.');
+    case 'half':return setButton('Transfer to a dish and cool','Stop heating when roughly half the solution remains. Leave it to crystallise in a cool place.',()=>{
+      state.crystals='cooling';animate(2.6,()=>{state.crystals='wet';});
+    });
+    case 'cooling':return setButton('Crystals growing…','Copper and sulfate ions become part of the solid crystals. The sulfate groups stay whole.');
+    case 'wet':return setButton('Collect and pat dry','Lift the crystals out with a spatula. Pat them dry between two pieces of filter paper.',()=>{
+      state.crystals='drying';animate(.8,()=>{state.crystals='dry';});
+    });
+    case 'drying':return setButton('Drying the crystals…','The filter papers absorb the solution left on the crystals.');
+    case 'dry':return setButton('Practical complete','You have a pure, dry sample of hydrated copper sulfate crystals.');
+  }
+}
+tabs.forEach(tab=>tab.addEventListener('click',()=>go(Number(tab.dataset.stage))));
+document.querySelector('#reset').addEventListener('click',()=>{state=initial();update();action.focus();});
+function frame(now){
+  clock=now/1000;
+  if(state.motion&&progress()===1){
+    const finish=state.motion.finish;
+    state.motion=null;
+    finish();
+    update();
+  }
+  ctx.setTransform(scene.width/W,0,0,scene.height/H,0,0);
+  ctx.clearRect(0,0,W,H);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  path('M0 0 H760 V420 H0Z',gradient(0,0,0,420,'#f9fcff','#e7f1f6'));
+  path('M0 388 H760 V420 H0Z','#deeaf1');
+  path('M0 388 H760',null,'#cbdde6',2);
+  if(state.stage===1)reaction();
+  else if(state.stage===2)filter();
+  else crystallise();
+  requestAnimationFrame(frame);
+}
+update();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
