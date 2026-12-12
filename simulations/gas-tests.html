@@ -84,12 +84,12 @@ function svgBase(kind, phase = 'ready', positive = false, acidic = false) {
     body = testTube(310, 103, true, true) + callout(386, 54, 342, 78, 'Rubber bung')
       + callout(90, 220, 270, 180, 'Unknown gas');
   } else if (kind === 'chlorine') {
-    const colour = finished && positive ? '#fff' : phase === 'red' || acidic ? '#dc3e52' : '#2978cf';
+    const colour = finished && positive ? '#fff' : phase === 'red' ? '#dc3e52' : '#2978cf';
     const paper = `<rect x="205" y="78" width="104" height="24" rx="2" fill="${colour}" stroke="#28495d" stroke-width="2"/>
       <path d="M123 65l85 21m-87-9 87 14" stroke="#526572" stroke-width="5" stroke-linecap="round"/>`;
     body = testTube(265, 110) + paper + callout(340, 51, 292, 84, 'Damp litmus paper')
       + callout(52, 38, 159, 75, 'Forceps') + callout(375, 232, 306, 210, 'Gas sample');
-    if (phase === 'red' || (finished && (positive || acidic))) {
+    if (phase === 'red' || (finished && positive)) {
       body += `<g transform="translate(377 121)">
         <rect width="162" height="64" rx="12" fill="#fff" stroke="#b6c9d2"/>
         <rect x="12" y="24" width="28" height="15" rx="2" fill="#2978cf"/>
@@ -211,10 +211,9 @@ async function run() {
         await wait(730);
       }
     }
-    showStage(test, 'result', 'Result', positive, acidic && test.id === 'chlorine');
+    showStage(test, 'result', 'Result', positive, acidic);
     squeakyPop(audio);
-    const short = positive ? test.observation :
-      acidic && test.id === 'chlorine' ? 'Turns red; stays red' : negativeObservations[test.id];
+    const short = positive ? test.observation : negativeObservations[test.id];
     $('observation').textContent = short;
     $('resultLabel').textContent = mode === 'learn' ? 'Positive result' : 'Test result';
     $('resultTitle').textContent = mode === 'learn' ? test.positive : short;
