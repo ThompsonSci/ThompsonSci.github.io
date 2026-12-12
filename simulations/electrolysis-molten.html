@@ -137,6 +137,20 @@
       anodeElectrons: 2,
       explanation: "When molten: Cathode: Cu²⁺ + 2e⁻ → Cu    Anode: 2Cl⁻ → Cl₂ + 2e⁻"
     },
+    cucl2aq: {
+      title: "Aqueous copper(II) chloride, CuCl₂(aq)",
+      medium: "aqueous",
+      spawn: { h2o: 38, cu: 16, cl: 32 },
+      cathodeIon: "cu",
+      anodeIon: "cl",
+      cathodeProduct: "Cu",
+      anodeProduct: "Cl₂",
+      cathodeNeed: 1,
+      anodeNeed: 2,
+      cathodeElectrons: 2,
+      anodeElectrons: 2,
+      explanation: "In concentrated solution: Cathode: Cu²⁺ + 2e⁻ → Cu    Anode: 2Cl⁻ → Cl₂ + 2e⁻"
+    },
     cuso4aq: {
       title: "Aqueous copper(II) sulfate, CuSO₄(aq)",
       medium: "aqueous",
@@ -646,22 +660,30 @@
       }
     ));
 
+    const choiceX=[295,466,637,808];
     buttons.push(makeButton(
-      300,y,210,40,
+      choiceX[0],y,165,40,
       ()=>"PbBr₂ molten",
       ()=>{ state.simKey="pbbr2"; resetSim(); },
       { fill: state.simKey==="pbbr2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
     ));
 
     buttons.push(makeButton(
-      522,y,210,40,
-      ()=>"CuCl₂ solid",
+      choiceX[1],y,165,40,
+      ()=>"CuCl₂ molten",
       ()=>{ state.simKey="cucl2"; resetSim(); },
       { fill: state.simKey==="cucl2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
     ));
 
     buttons.push(makeButton(
-      744,y,230,40,
+      choiceX[2],y,165,40,
+      ()=>"CuCl₂ aqueous",
+      ()=>{ state.simKey="cucl2aq"; resetSim(); },
+      { fill: state.simKey==="cucl2aq" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
+    ));
+
+    buttons.push(makeButton(
+      choiceX[3],y,165,40,
       ()=>"CuSO₄ aqueous",
       ()=>{ state.simKey="cuso4aq"; resetSim(); },
       { fill: state.simKey==="cuso4aq" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
@@ -982,8 +1004,11 @@
       if(b.labelFn().includes("PbBr₂")){
         b.opts.fill = state.simKey==="pbbr2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)";
       }
-      if(b.labelFn().includes("CuCl₂")){
+      if(b.labelFn().includes("CuCl₂ molten")){
         b.opts.fill = state.simKey==="cucl2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)";
+      }
+      if(b.labelFn().includes("CuCl₂ aqueous")){
+        b.opts.fill = state.simKey==="cucl2aq" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)";
       }
       if(b.labelFn().includes("CuSO₄")){
         b.opts.fill = state.simKey==="cuso4aq" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)";
