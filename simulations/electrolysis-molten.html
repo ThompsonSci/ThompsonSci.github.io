@@ -22,6 +22,9 @@
       padding:16px;
     }
     #sim{
+      display:block;
+      width:min(100%, 1000px);
+      height:auto;
       background:#ffffff;
       border:1px solid rgba(0,0,0,0.18);
       border-radius:10px;
@@ -53,14 +56,15 @@
     return String(n).split("").map(d => map[d] ?? d).join("");
   }
 
-  const SOL_TOP = 120;
+  const SOL_TOP = 210;
+  const RIM_Y = 179;
   const SOL_BOTTOM = H - 90;
   const SOL_LEFT = 140;
   const SOL_RIGHT = W - 140;
 
   const ANODE_X = SOL_LEFT + 30;
   const CATHODE_X = SOL_RIGHT - 30;
-  const ELECTRODE_TOP = SOL_TOP + 30;
+  const ELECTRODE_TOP = 155;
   const ELECTRODE_BOTTOM = SOL_BOTTOM - 10;
   const ELECTRODE_W = 26;
 
@@ -85,9 +89,6 @@
     solution: "rgba(140, 200, 230, 0.35)",
     molten: "rgba(255, 210, 130, 0.30)",
     solid: "rgba(220,220,225,0.55)",
-    glass: "rgba(80, 90, 110, 0.55)",
-    glassEdge: "rgba(0,0,0,0.18)",
-    electrode: "rgba(110,110,110,0.95)",
 
     pb: "rgb(90,90,110)",
     br: "rgb(150,75,0)",
@@ -260,7 +261,16 @@
 
       ctx.beginPath();
       ctx.fillStyle=fill;
-      ctx.arc(this.x,this.y,ION_R,0,Math.PI*2);
+      let x = this.x, y = this.y;
+      if(isSolidPbBr2()){
+        const phase = this.x * .17 + this.y * .11;
+        const twitch = state.solidPulse > 0
+          ? 5 * (state.solidPulse / .42) * Math.sin((.42 - state.solidPulse) * 48)
+          : 0;
+        x += 1.25 * Math.sin(state.latticeTime * 19 + phase) + (this.kind === "pb" ? twitch : -twitch);
+        y += 1.1 * Math.cos(state.latticeTime * 23 + phase);
+      }
+      ctx.arc(x,y,ION_R,0,Math.PI*2);
       ctx.fill();
 
       let text="white";
@@ -270,7 +280,7 @@
       ctx.fillStyle=text;
       ctx.textAlign="center";
       ctx.textBaseline="middle";
-      ctx.fillText(labelOf(this.kind),this.x,this.y);
+      ctx.fillText(labelOf(this.kind),x,y);
 
       ctx.restore();
     }
@@ -471,6 +481,8 @@
     electricityEverOn:false,
     waterFadeEnabled:false,
     paused:false,
+    latticeTime:0,
+    solidPulse:0,
 
     ions:[],
     bubbles:[],
@@ -503,6 +515,8 @@
       electricityEverOn: state.electricityEverOn,
       waterFadeEnabled: state.waterFadeEnabled,
       paused: state.paused,
+      latticeTime: state.latticeTime,
+      solidPulse: state.solidPulse,
       ions: state.ions.map(p=>({
         x:p.x,y:p.y,kind:p.kind,attached:p.attached,fading:p.fading,fade:p.fade,
         vx:p.v.x,vy:p.v.y,speed:p.speed
@@ -521,6 +535,8 @@
     state.electricityEverOn=snap.electricityEverOn;
     state.waterFadeEnabled=snap.waterFadeEnabled;
     state.paused=snap.paused;
+    state.latticeTime=snap.latticeTime;
+    state.solidPulse=snap.solidPulse;
 
     state.ions = snap.ions.map(p=>{
       const ion=new Ion(p.x,p.y,p.kind);
@@ -581,6 +597,7 @@
       ()=> state.electricityOn ? "Switch off electricity" : "Switch on electricity",
       ()=>{
         state.electricityOn=!state.electricityOn;
+        state.solidPulse=state.electricityOn && isSolidPbBr2() ? .42 : 0;
         if(state.electricityOn && !state.electricityEverOn){
           state.electricityEverOn=true;
           state.waterFadeEnabled=true;
@@ -644,6 +661,8 @@
     state.electricityEverOn=false;
     state.waterFadeEnabled=false;
     state.paused=false;
+    state.latticeTime=0;
+    state.solidPulse=0;
     state.pbbr2Molten=false;
 
     state.waitingCathode=[];
@@ -666,10 +685,10 @@
     const spawnPbBr2Lattice=()=>{
       const cols = 8;
       const rows = 6;
-      const startX = SOL_LEFT + 120;
-      const startY = SOL_TOP + 80;
-      const gapX = 85;
-      const gapY = 62;
+      const startX = SOL_LEFT + 94;
+      const startY = SOL_TOP + 40;
+      const gapX = 76;
+      const gapY = 54;
 
       let count = 0;
 
@@ -787,60 +806,130 @@
   }
 
   function drawBeaker(){
+    const left=SOL_LEFT-18, right=SOL_RIGHT+18, base=SOL_BOTTOM+14;
     ctx.save();
-    ctx.strokeStyle=COLORS.glassEdge;
-    ctx.lineWidth=4;
-    roundRect(ctx, SOL_LEFT-25, SOL_TOP-25, (SOL_RIGHT-SOL_LEFT)+50, (SOL_BOTTOM-SOL_TOP)+50, 22);
-    ctx.stroke();
-
-    ctx.strokeStyle=COLORS.glass;
-    ctx.lineWidth=6;
-
+    ctx.lineJoin="round";
+    const glass=ctx.createLinearGradient(left,0,right,0);
+    glass.addColorStop(0,"#daeaf3");
+    glass.addColorStop(.14,"#f6fbfe");
+    glass.addColorStop(.84,"#f5fbfe");
+    glass.addColorStop(1,"#d2e5f0");
     ctx.beginPath();
-    ctx.moveTo(SOL_LEFT-25, SOL_TOP-25);
-    ctx.lineTo(SOL_RIGHT+25, SOL_TOP-25);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(SOL_LEFT-25, SOL_BOTTOM+25);
-    ctx.lineTo(SOL_RIGHT+25, SOL_BOTTOM+25);
+    ctx.moveTo(left-16,RIM_Y-3);
+    ctx.lineTo(left,RIM_Y+11);
+    ctx.lineTo(left,base-22);
+    ctx.quadraticCurveTo(left,base,left+22,base);
+    ctx.lineTo(right-22,base);
+    ctx.quadraticCurveTo(right,base,right,base-22);
+    ctx.lineTo(right,RIM_Y-3);
+    ctx.quadraticCurveTo(W/2,RIM_Y-24,left-16,RIM_Y-3);
+    ctx.fillStyle=glass;
+    ctx.fill();
+    ctx.strokeStyle="#668ba2";
+    ctx.lineWidth=3;
     ctx.stroke();
     ctx.restore();
   }
 
   function drawSolution(){
     ctx.save();
-    ctx.fillStyle = isSolidPbBr2()
-      ? COLORS.solid
-      : sim().medium === "molten"
-        ? COLORS.molten
-        : COLORS.solution;
+    const solid=isSolidPbBr2();
+    const left=SOL_LEFT-12;
+    const right=SOL_RIGHT+12;
+    const top=solid?SOL_TOP+15:SOL_TOP;
+    const bottom=SOL_BOTTOM+6;
+    const colour=solid?COLORS.solid:sim().medium==="molten"?COLORS.molten:COLORS.solution;
+    const fill=ctx.createLinearGradient(0,top,0,bottom);
+    fill.addColorStop(0,colour);
+    fill.addColorStop(1,solid?"#cad3e0":sim().medium==="molten"?"#f4d9a8":"#b0dbef");
+    ctx.beginPath();
+    ctx.moveTo(left,top);
+    ctx.quadraticCurveTo(W/2,top+(solid?0:17),right,top);
+    ctx.lineTo(right,bottom-13);
+    ctx.quadraticCurveTo(right,bottom,right-15,bottom);
+    ctx.lineTo(left+15,bottom);
+    ctx.quadraticCurveTo(left,bottom,left,bottom-13);
+    ctx.closePath();
+    ctx.fillStyle=fill;
+    ctx.fill();
+    ctx.strokeStyle=solid?"#a1afbd":"#789cae";
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
 
-    ctx.fillRect(SOL_LEFT,SOL_TOP,SOL_RIGHT-SOL_LEFT,SOL_BOTTOM-SOL_TOP);
-
-    ctx.strokeStyle="rgba(0,0,0,0.10)";
+  function drawBeakerFront(){
+    ctx.save();
+    ctx.strokeStyle="#86a7b9";
     ctx.lineWidth=2;
     ctx.beginPath();
-    ctx.moveTo(SOL_LEFT,SOL_TOP);
-    ctx.lineTo(SOL_RIGHT,SOL_TOP);
+    ctx.moveTo(SOL_LEFT-34,RIM_Y-3);
+    ctx.bezierCurveTo(SOL_LEFT+60,RIM_Y+14,SOL_RIGHT-36,RIM_Y+18,SOL_RIGHT+18,RIM_Y-3);
     ctx.stroke();
+    ctx.strokeStyle="#ffffffb0";
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.moveTo(SOL_LEFT-9,RIM_Y+24);
+    ctx.lineTo(SOL_LEFT-9,SOL_BOTTOM-14);
+    ctx.stroke();
+    ctx.strokeStyle="#7494a6";
+    ctx.lineWidth=2;
+    for(let i=0;i<5;i++){
+      const y=SOL_TOP+35+i*48;
+      ctx.beginPath();
+      ctx.moveTo(SOL_RIGHT+11,y);
+      ctx.lineTo(SOL_RIGHT+11-(i%2===0?20:12),y);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
   function drawElectrodes(){
     ctx.save();
-    ctx.fillStyle=COLORS.electrode;
-    ctx.fillRect(ANODE_RECT.x, ANODE_RECT.y, ANODE_RECT.w, ANODE_RECT.h);
-    ctx.fillRect(CATHODE_RECT.x, CATHODE_RECT.y, CATHODE_RECT.w, CATHODE_RECT.h);
-
-    const chargeY = ELECTRODE_BOTTOM - 28;
-    ctx.fillStyle="rgba(255,255,255,0.95)";
-    ctx.font="22px system-ui, Segoe UI, Arial";
-    ctx.textAlign="center";
-    ctx.textBaseline="middle";
-    ctx.fillText("+", ANODE_X, chargeY);
-    ctx.fillText("−", CATHODE_X, chargeY);
-
+    ctx.lineCap="round";
+    const rods=[
+      {rect:ANODE_RECT,x:ANODE_X,terminal:421,colour:"#bd4951",sign:"+",name:"Anode"},
+      {rect:CATHODE_RECT,x:CATHODE_X,terminal:579,colour:"#2d638d",sign:"−",name:"Cathode"}
+    ];
+    for(const {rect,x,terminal,colour,sign,name} of rods){
+      ctx.beginPath();
+      ctx.moveTo(terminal,143);
+      ctx.bezierCurveTo(terminal+(x-terminal)*.35,120,x,116,x,rect.y+5);
+      ctx.strokeStyle=colour;
+      ctx.lineWidth=4;
+      ctx.stroke();
+      const graphite=ctx.createLinearGradient(rect.x,0,rect.x+rect.w,0);
+      graphite.addColorStop(0,"#202a34");
+      graphite.addColorStop(.32,"#54616d");
+      graphite.addColorStop(1,"#26313c");
+      roundRect(ctx,rect.x,rect.y,rect.w,rect.h,8);
+      ctx.fillStyle=graphite;
+      ctx.fill();
+      roundRect(ctx,rect.x-4,rect.y-4,rect.w+8,19,5);
+      ctx.fillStyle=colour;
+      ctx.fill();
+      ctx.fillStyle="#fff";
+      ctx.font="bold 15px system-ui";
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText(sign,x,rect.y+5);
+      ctx.fillStyle="#34536a";
+      ctx.font="600 14px system-ui";
+      ctx.fillText(name,x,rect.y-15);
+    }
+    roundRect(ctx,415,127,170,32,8);
+    ctx.fillStyle="#eaf1f7";
+    ctx.fill();
+    ctx.strokeStyle="#a3bacb";
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+    ctx.fillStyle=state.electricityOn?"#148552":"#8c9eac";
+    ctx.beginPath();
+    ctx.arc(436,143,4.5,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle="#28465c";
+    ctx.font="600 13px system-ui";
+    ctx.fillText(state.electricityOn?"Supply on":"Supply off",505,143);
     ctx.restore();
   }
 
@@ -862,7 +951,7 @@
     ctx.font="16px system-ui, Segoe UI, Arial";
 
     const explanation = isSolidPbBr2()
-      ? "Pb²⁺ and Br⁻ ions are fixed in a lattice, so the solid does not conduct electricity."
+      ? "Pb²⁺ and Br⁻ vibrate in fixed positions. The solid does not conduct electricity."
       : sim().explanation;
 
     ctx.fillText(explanation, W/2, 102);
@@ -902,6 +991,11 @@
       state.history.push(snapshot());
       if(state.history.length>HISTORY_FRAMES) state.history.shift();
 
+      if(isSolidPbBr2()){
+        state.latticeTime += dt;
+        state.solidPulse = Math.max(0, state.solidPulse - dt);
+      }
+
       for(const ion of state.ions){
         ion.update(dt);
       }
@@ -921,6 +1015,7 @@
     drawBeaker();
     drawSolution();
     drawElectrodes();
+    drawBeakerFront();
     drawTitle();
 
     for(const ion of state.ions) if(ion.kind==="h2o") ion.draw();
