@@ -5,7 +5,14 @@
 'use strict';
 const $=id=>document.getElementById(id), c=$('lab'), g=c.getContext('2d'), plot=$('plot').getContext('2d');
 const W=820,H=570, start=21.5, pairs=32, batch=4, maxAdded=60;let particles=[], sparks=[], added=0, reacted=0, temp=start, records=[], busy=false, paused=false, pending=0, elapsed=0, pour=0, last=0, simTime=0, settle=0;
-const colors={H:'#c83b48',Cl:'#22865a',Na:'#7451a8',OH:'#1675b9',water:'#a4d5e6'};const labels={H:'H⁺',Cl:'Cl⁻',Na:'Na⁺',OH:'OH⁻',water:'H₂O'};const radius={H:10,Cl:11,Na:11,OH:12,water:10};
+const labels={H:'H⁺',Cl:'Cl⁻',Na:'Na⁺',OH:'OH⁻',water:'H₂O'};const radius={H:10,Cl:11,Na:11,OH:12,water:10};
+const particleStyle={
+ H:{fill:'rgba(200,59,72,.32)',stroke:'rgba(150,33,44,.88)',text:'#721622'},
+ Cl:{fill:'rgba(34,134,90,.28)',stroke:'rgba(22,101,66,.88)',text:'#0f5a39'},
+ Na:{fill:'rgba(116,81,168,.28)',stroke:'rgba(91,56,140,.88)',text:'#563286'},
+ OH:{fill:'rgba(22,117,185,.28)',stroke:'rgba(15,88,140,.9)',text:'#0d5f98'},
+ water:{fill:'rgba(164,213,230,.5)',stroke:'rgba(98,161,181,.9)',text:'#1d5872'}
+};
 const surface=()=>360-added*1.85; const leftAt=y=>190+(y-120)*.105, rightAt=y=>640-(y-120)*.105;
 function rand(a,b){return a+Math.random()*(b-a)}function particle(type,x,y){let a=rand(0,Math.PI*2),v=rand(28,66);return {type,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:radius[type],age:0};}
 function spawn(type){let y=rand(surface()+19,510);return particle(type,rand(leftAt(y)+20,rightAt(y)-20),y)}
@@ -16,8 +23,10 @@ function add(){if(busy||paused||added>=maxAdded)return;added+=5;busy=true;elapse
 function update(dt){simTime+=dt;pour=Math.max(0,pour-dt);if(busy)elapsed+=dt;let hs=particles.filter(p=>p.type==='H');for(let p of particles){p.age+=dt; if(p.type==='OH'&&hs.length&&busy&&elapsed>0.65){let nearest=hs.reduce((a,b)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(a.x-p.x,a.y-p.y)?b:a);let dx=nearest.x-p.x,dy=nearest.y-p.y,d=Math.hypot(dx,dy)||1;let speed=elapsed>2.1?180:115;let a=Math.min(1,dt*5);p.vx+=(dx/d*speed-p.vx)*a;p.vy+=(dy/d*speed-p.vy)*a;}
 else{p.vx+=rand(-28,28)*dt;p.vy+=rand(-28,28)*dt;let s=Math.hypot(p.vx,p.vy)||1, goal=p.type==='water'?37:56;p.vx+=(p.vx/s*goal-p.vx)*dt*.65;p.vy+=(p.vy/s*goal-p.vy)*dt*.65;}
 p.x+=p.vx*dt;p.y+=p.vy*dt;let lo=leftAt(p.y)+p.r+5,hi=rightAt(p.y)-p.r-5,top=surface()+p.r+4,bot=520-p.r;if(p.x<lo){p.x=lo;p.vx=Math.abs(p.vx)}if(p.x>hi){p.x=hi;p.vx=-Math.abs(p.vx)}if(p.y<top){p.y=top;p.vy=Math.abs(p.vy)}if(p.y>bot){p.y=bot;p.vy=-Math.abs(p.vy)}}
-let dead=new Set(), born=[];for(let p of particles){if(p.type!=='OH'||dead.has(p))continue;for(let q of hs){if(dead.has(q))continue;if(Math.hypot(p.x-q.x,p.y-q.y)<=p.r+q.r){dead.add(p);dead.add(q);let x=(p.x+q.x)/2,y=(p.y+q.y)/2;born.push(particle('water',x,y));sparks.push({x,y,t:0});reacted++;break;}}}if(dead.size)particles=particles.filter(p=>!dead.has(p)).concat(born);
-for(let s of sparks)s.t+=dt;sparks=sparks.filter(s=>s.t<.65);temp+=(targetTemp()-temp)*Math.min(1,dt*4);
+let dead=new Set(), born=[];for(let p of particles){if(p.type!=='OH'||dead.has(p))continue;for(let q of hs){if(dead.has(q))continue;if(Math.hypot(p.x-q.x,p.y-q.y)<=p.r+q.r){dead.add(p);dead.add(q);let x=(p.x+q.x)/2,y=(p.y+q.y)/2;born.push(particle('water',x,y));
+          sparks.push({x,y,t:0,dx:0,dy:0,scale:1.2},{x:x+rand(-10,10),y:y+rand(-8,8),t:.08,dx:rand(-10,10),dy:rand(-10,10),scale:.82});
+          reacted++;break;}}}if(dead.size)particles=particles.filter(p=>!dead.has(p)).concat(born);
+for(let s of sparks)s.t+=dt;sparks=sparks.filter(s=>s.t<.95);temp+=(targetTemp()-temp)*Math.min(1,dt*4);
 if(busy){let more=particles.some(p=>p.type==='H')&&particles.some(p=>p.type==='OH');if(!more&&elapsed>.85){settle+=dt;if(settle>.55&&Math.abs(temp-targetTemp())<.12){temp=targetTemp();busy=false;records.push({v:added,t:temp});renderResults();$('status').textContent=added===40?'Neutralisation complete: all H⁺ ions have reacted.':added>40?'Excess OH⁻ remains. No more energy is released by neutralisation.':'Energy released. Add the next 5 cm³ when ready.';}}else settle=0;}
 sync();}
 function text(s,x,y,size=16,color='#243b4d',align='left',weight=600){g.font=`${weight} ${size}px system-ui, sans-serif`;g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y)}
@@ -27,16 +36,14 @@ function draw(){g.clearRect(0,0,W,H);g.fillStyle='#f5f9fb';g.fillRect(0,0,W,H);
  g.fillStyle='rgba(30,61,80,.08)';g.beginPath();g.ellipse(415,548,250,14,0,0,Math.PI*2);g.fill();g.fillStyle='#eaf1f4';g.strokeStyle='#b1c2cc';g.lineWidth=3;g.beginPath();g.moveTo(163,208);g.lineTo(176,523);g.quadraticCurveTo(176,548,204,548);g.lineTo(625,548);g.quadraticCurveTo(653,548,655,523);g.lineTo(668,208);g.stroke();
 // insulated cup wall
  g.fillStyle='#fff';g.strokeStyle='#9eafb9';g.lineWidth=3;g.beginPath();g.moveTo(172,119);g.lineTo(216,524);g.quadraticCurveTo(218,550,249,550);g.lineTo(581,550);g.quadraticCurveTo(612,550,614,524);g.lineTo(658,119);g.closePath();g.fill();g.stroke();g.save();pathCup();g.clip();g.fillStyle='#f9fcfd';g.fillRect(180,120,475,420);let y=surface();let gradient=g.createLinearGradient(0,y,0,535);gradient.addColorStop(0,'#dcf4fb');gradient.addColorStop(1,'#b7e1ec');g.fillStyle=gradient;g.fillRect(180,y,480,540-y);g.strokeStyle='#7dbacb';g.lineWidth=2;g.beginPath();g.moveTo(180,y);g.lineTo(660,y);g.stroke();
- for(let p of particles){g.beginPath();g.arc(p.x,p.y,p.r,0,Math.PI*2);g.fillStyle=colors[p.type];g.fill();g.strokeStyle=p.type==='water'?'#70aebe':'rgba(0,0,0,.12)';g.lineWidth=1;g.stroke();text(labels[p.type],p.x,p.y+.4,p.type==='water'?9:10,p.type==='water'?'#234c64':'white','center',750)}
- for(let s of sparks){let a=1-s.t/.65;g.save();g.globalAlpha=a;g.strokeStyle='#e88b26';g.lineWidth=2.5;g.beginPath();g.arc(s.x,s.y,10+s.t*35,0,Math.PI*2);g.stroke();for(let i=0;i<8;i++){let ang=i*Math.PI/4;let r=14+s.t*25;g.beginPath();g.moveTo(s.x+Math.cos(ang)*r,s.y+Math.sin(ang)*r);g.lineTo(s.x+Math.cos(ang)*(r+8),s.y+Math.sin(ang)*(r+8));g.stroke()}g.restore()}
+ for(let p of particles){let style=particleStyle[p.type];g.beginPath();g.arc(p.x,p.y,p.r,0,Math.PI*2);g.fillStyle=style.fill;g.fill();g.strokeStyle=style.stroke;g.lineWidth=1.4;g.stroke();text(labels[p.type],p.x,p.y+.4,p.type==='water'?9:10,style.text,'center',780)}
+ for(let s of sparks){let life=Math.min(1,s.t/.95), a=1-life, sx=s.x+(s.dx||0)*life, sy=s.y+(s.dy||0)*life;g.save();g.globalAlpha=a;let glow=22+s.t*58*s.scale;let grad=g.createRadialGradient(sx,sy,0,sx,sy,glow);grad.addColorStop(0,'rgba(255,248,184,.95)');grad.addColorStop(.35,'rgba(255,198,87,.72)');grad.addColorStop(1,'rgba(255,140,26,0)');g.fillStyle=grad;g.beginPath();g.arc(sx,sy,glow,0,Math.PI*2);g.fill();g.strokeStyle='rgba(240,122,24,.95)';g.lineWidth=3.5*s.scale;g.beginPath();g.arc(sx,sy,10+s.t*42*s.scale,0,Math.PI*2);g.stroke();for(let i=0;i<10;i++){let ang=i*Math.PI/5+s.t*1.8;let r1=12+s.t*28*s.scale,r2=r1+10+6*s.scale;g.beginPath();g.moveTo(sx+Math.cos(ang)*r1,sy+Math.sin(ang)*r1);g.lineTo(sx+Math.cos(ang)*r2,sy+Math.sin(ang)*r2);g.stroke()}text('energy',sx,sy-18*s.scale,12,'#c85c10','center',850);g.restore()}
  g.restore();pathCup();g.strokeStyle='#a6b9c3';g.lineWidth=2;g.stroke();
-// lid with opening around thermometer
- g.fillStyle='#e9eef0';g.strokeStyle='#a5b4bc';g.lineWidth=2;g.beginPath();g.roundRect(162,110,506,19,7);g.fill();g.stroke();g.fillStyle='#f5f9fb';g.fillRect(327,109,34,21);g.fillRect(475,109,54,21);
 // thermometer stem and bulb, located inside liquid
  let tx=344,ty=37,bottom=466, minY=389,maxY=69;g.fillStyle='rgba(255,255,255,.94)';g.strokeStyle='#7d929f';g.lineWidth=2;g.beginPath();g.roundRect(tx-14,ty,28,bottom-ty,12);g.fill();g.stroke();g.beginPath();g.arc(tx,bottom,16,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#c84037';g.beginPath();g.arc(tx,bottom,10,0,Math.PI*2);g.fill();let level=minY-(temp-15)/25*(minY-maxY);g.beginPath();g.roundRect(tx-4,level,8,bottom-level+3,4);g.fill();for(let t=15;t<=40;t++){let yy=minY-(t-15)/25*(minY-maxY);g.strokeStyle='#516776';g.lineWidth=t%5===0?1.5:.8;g.beginPath();g.moveTo(tx+6,yy);g.lineTo(tx+(t%5===0?14:10),yy);g.stroke();if(t%5===0)text(String(t),tx+21,yy,12,'#334b60','left',650)}
  text('°C',tx+22,ty+6,12,'#334b60');
 // labels and pouring
- text('Polystyrene cup',28,169,15);g.strokeStyle='#8fa6b4';g.lineWidth=1.4;g.beginPath();g.moveTo(133,180);g.lineTo(183,205);g.stroke();text('Insulating lid',686,110,14,'#334b60','left');g.beginPath();g.moveTo(680,115);g.lineTo(659,119);g.stroke();text('Solution',29,435,15);g.beginPath();g.moveTo(102,435);g.lineTo(227,435);g.stroke();
+ text('Polystyrene cup',28,169,15);g.strokeStyle='#8fa6b4';g.lineWidth=1.4;g.beginPath();g.moveTo(133,180);g.lineTo(183,205);g.stroke();text('Solution',29,435,15);g.beginPath();g.moveTo(102,435);g.lineTo(227,435);g.stroke();
  if(pour>0){g.save();g.globalAlpha=Math.min(1,pour*4);g.fillStyle='#b8dce9';g.strokeStyle='#719fb2';g.lineWidth=2;g.beginPath();g.moveTo(490,48);g.lineTo(508,48);g.lineTo(507,surface()-4);g.lineTo(495,surface()-4);g.closePath();g.fill();g.restore();text('+5 cm³ NaOH',500,28,15,'#087f82','center',800)}else{text('NaOH addition',502,81,14,'#586c7d','center');}
  if(paused){g.fillStyle='rgba(20,43,67,.78)';g.beginPath();g.roundRect(20,18,93,32,7);g.fill();text('PAUSED',66,34,13,'#fff','center',800)}
 }
