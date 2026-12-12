@@ -124,7 +124,7 @@
       explanation: "Solid PbBr₂ does not conduct. When molten: Cathode: Pb²⁺ + 2e⁻ → Pb    Anode: 2Br⁻ → Br₂ + 2e⁻"
     },
     cucl2: {
-      title: "Molten copper(II) chloride, CuCl₂",
+      title: "Copper(II) chloride, CuCl₂",
       medium: "molten",
       spawn: { cu: 16, cl: 32 },
       cathodeIon: "cu",
@@ -135,7 +135,7 @@
       anodeNeed: 2,
       cathodeElectrons: 2,
       anodeElectrons: 2,
-      explanation: "Cathode: Cu²⁺ + 2e⁻ → Cu    Anode: 2Cl⁻ → Cl₂ + 2e⁻"
+      explanation: "When molten: Cathode: Cu²⁺ + 2e⁻ → Cu    Anode: 2Cl⁻ → Cl₂ + 2e⁻"
     },
     cuso4aq: {
       title: "Aqueous copper(II) sulfate, CuSO₄(aq)",
@@ -224,11 +224,14 @@
       this.attached=null;
       this.fading=false;
       this.fade=1.0;
+      this.vibrationX=Math.random()*Math.PI*2;
+      this.vibrationY=Math.random()*Math.PI*2;
+      this.twitchPhase=Math.random()*Math.PI*2;
     }
 
     update(dt){
       if(this.attached) return;
-      if(isSolidPbBr2()) return;
+      if(isSolidElectrolyte()) return;
 
       const u=randUnit();
       this.v.x=lerp(this.v.x,u.x,0.08);
@@ -262,13 +265,12 @@
       ctx.beginPath();
       ctx.fillStyle=fill;
       let x = this.x, y = this.y;
-      if(isSolidPbBr2()){
-        const phase = this.x * .17 + this.y * .11;
+      if(isSolidElectrolyte()){
         const twitch = state.solidPulse > 0
-          ? 5 * (state.solidPulse / .42) * Math.sin((.42 - state.solidPulse) * 48)
+          ? 5 * (state.solidPulse / .42) * Math.sin((.42 - state.solidPulse) * 48 + this.twitchPhase)
           : 0;
-        x += 1.25 * Math.sin(state.latticeTime * 19 + phase) + (this.kind === "pb" ? twitch : -twitch);
-        y += 1.1 * Math.cos(state.latticeTime * 23 + phase);
+        x += 1.25 * Math.sin(state.latticeTime * 19 + this.vibrationX) + twitch;
+        y += 1.1 * Math.sin(state.latticeTime * 23 + this.vibrationY) + twitch * Math.sin(this.twitchPhase);
       }
       ctx.arc(x,y,ION_R,0,Math.PI*2);
       ctx.fill();
@@ -477,6 +479,7 @@
   const state = {
     simKey: "pbbr2",
     pbbr2Molten:false,
+    cucl2Molten:false,
     electricityOn:false,
     electricityEverOn:false,
     waterFadeEnabled:false,
@@ -499,18 +502,20 @@
     return SIMS[state.simKey];
   }
 
-  function isSolidPbBr2(){
-    return state.simKey === "pbbr2" && !state.pbbr2Molten;
+  function isSolidElectrolyte(){
+    return (state.simKey === "pbbr2" && !state.pbbr2Molten)
+      || (state.simKey === "cucl2" && !state.cucl2Molten);
   }
 
   function canElectrolyse(){
-    return !isSolidPbBr2();
+    return !isSolidElectrolyte();
   }
 
   function snapshot(){
     return {
       simKey: state.simKey,
       pbbr2Molten: state.pbbr2Molten,
+      cucl2Molten: state.cucl2Molten,
       electricityOn: state.electricityOn,
       electricityEverOn: state.electricityEverOn,
       waterFadeEnabled: state.waterFadeEnabled,
@@ -519,7 +524,7 @@
       solidPulse: state.solidPulse,
       ions: state.ions.map(p=>({
         x:p.x,y:p.y,kind:p.kind,attached:p.attached,fading:p.fading,fade:p.fade,
-        vx:p.v.x,vy:p.v.y,speed:p.speed
+        vx:p.v.x,vy:p.v.y,speed:p.speed,vibrationX:p.vibrationX,vibrationY:p.vibrationY,twitchPhase:p.twitchPhase
       })),
       bubbles: state.bubbles.map(b=>({x:b.x,y:b.y,label:b.label,kind:b.kind,vy:b.vy})),
       deposits: state.deposits.map(d=>({x:d.x,y:d.y,label:d.label,kind:d.kind,r:d.r})),
@@ -531,6 +536,7 @@
   function restore(snap){
     state.simKey=snap.simKey;
     state.pbbr2Molten=snap.pbbr2Molten ?? false;
+    state.cucl2Molten=snap.cucl2Molten ?? false;
     state.electricityOn=snap.electricityOn;
     state.electricityEverOn=snap.electricityEverOn;
     state.waterFadeEnabled=snap.waterFadeEnabled;
@@ -543,6 +549,9 @@
       ion.attached=p.attached;
       ion.fading=p.fading;
       ion.fade=p.fade;
+      ion.vibrationX=p.vibrationX ?? ion.vibrationX;
+      ion.vibrationY=p.vibrationY ?? ion.vibrationY;
+      ion.twitchPhase=p.twitchPhase ?? ion.twitchPhase;
       ion.v.x=p.vx; ion.v.y=p.vy;
       ion.speed=p.speed;
       return ion;
@@ -572,23 +581,26 @@
 
     const topY=10;
 
-    if(state.simKey === "pbbr2"){
+    if(state.simKey === "pbbr2" || state.simKey === "cucl2"){
+      const isPbBr2 = state.simKey === "pbbr2";
+      const molten = isPbBr2 ? state.pbbr2Molten : state.cucl2Molten;
+      const formula = isPbBr2 ? "PbBr₂" : "CuCl₂";
       buttons.push(makeButton(
         10, topY, 220, 40,
-        ()=> state.pbbr2Molten ? "PbBr₂ is molten" : "Heat with Bunsen burner",
+        ()=> molten ? formula + " is molten" : "Heat with Bunsen burner",
         ()=>{
-          if(!state.pbbr2Molten){
-            state.pbbr2Molten = true;
-
+          if(!molten){
+            if(isPbBr2) state.pbbr2Molten = true;
+            else state.cucl2Molten = true;
             for(const ion of state.ions){
               ion.speed = BASE_SPEED*(0.7+Math.random()*0.8);
               ion.v = randUnit();
-              ion.x += (Math.random()-0.5)*35;
-              ion.y += (Math.random()-0.5)*35;
+              ion.x += (Math.random()-0.5)*22;
+              ion.y += (Math.random()-0.5)*22;
             }
           }
         },
-        { fill: state.pbbr2Molten ? "rgba(255,210,130,0.85)" : "rgba(255,240,200,0.9)" }
+        { fill: molten ? "rgba(255,210,130,0.85)" : "rgba(255,240,200,0.9)" }
       ));
     }
 
@@ -597,7 +609,7 @@
       ()=> state.electricityOn ? "Switch off electricity" : "Switch on electricity",
       ()=>{
         state.electricityOn=!state.electricityOn;
-        state.solidPulse=state.electricityOn && isSolidPbBr2() ? .42 : 0;
+        state.solidPulse=state.electricityOn && isSolidElectrolyte() ? .42 : 0;
         if(state.electricityOn && !state.electricityEverOn){
           state.electricityEverOn=true;
           state.waterFadeEnabled=true;
@@ -643,7 +655,7 @@
 
     buttons.push(makeButton(
       522,y,210,40,
-      ()=>"CuCl₂ molten",
+      ()=>"CuCl₂ solid",
       ()=>{ state.simKey="cucl2"; resetSim(); },
       { fill: state.simKey==="cucl2" ? "rgba(200,220,255,0.85)" : "rgba(255,255,255,0.85)" }
     ));
@@ -664,6 +676,7 @@
     state.latticeTime=0;
     state.solidPulse=0;
     state.pbbr2Molten=false;
+    state.cucl2Molten=false;
 
     state.waitingCathode=[];
     state.waitingAnode=[];
@@ -694,7 +707,9 @@
 
       for(let r=0;r<rows;r++){
         for(let c=0;c<cols;c++){
-          const kind = count % 3 === 0 ? "pb" : "br";
+          const kind = state.simKey === "pbbr2"
+            ? (count % 3 === 0 ? "pb" : "br")
+            : (count % 3 === 0 ? "cu" : "cl");
           const x = startX + c * gapX;
           const y = startY + r * gapY;
           const ion = new Ion(x,y,kind);
@@ -707,7 +722,7 @@
 
     const conf = sim();
 
-    if(state.simKey === "pbbr2"){
+    if(state.simKey === "pbbr2" || state.simKey === "cucl2"){
       spawnPbBr2Lattice();
     } else {
       for(const [kind,n] of Object.entries(conf.spawn)){
@@ -833,7 +848,7 @@
 
   function drawSolution(){
     ctx.save();
-    const solid=isSolidPbBr2();
+    const solid=isSolidElectrolyte();
     const left=SOL_LEFT-12;
     const right=SOL_RIGHT+12;
     const top=solid?SOL_TOP+15:SOL_TOP;
@@ -940,18 +955,22 @@
     ctx.textAlign="center";
     ctx.textBaseline="middle";
 
-    const title = state.simKey === "pbbr2" && !state.pbbr2Molten
-      ? "Solid lead(II) bromide, PbBr₂"
+    const title = isSolidElectrolyte()
+      ? state.simKey === "pbbr2" ? "Solid lead(II) bromide, PbBr₂" : "Solid copper(II) chloride, CuCl₂"
       : state.simKey === "pbbr2" && state.pbbr2Molten
         ? "Molten lead(II) bromide, PbBr₂"
-        : sim().title;
+        : state.simKey === "cucl2" && state.cucl2Molten
+          ? "Molten copper(II) chloride, CuCl₂"
+          : sim().title;
 
     ctx.fillText(title, W/2, 78);
 
     ctx.font="16px system-ui, Segoe UI, Arial";
 
-    const explanation = isSolidPbBr2()
-      ? "Pb²⁺ and Br⁻ vibrate in fixed positions. The solid does not conduct electricity."
+    const explanation = isSolidElectrolyte()
+      ? state.simKey === "pbbr2"
+        ? "Pb²⁺ and Br⁻ vibrate independently in fixed positions. The solid does not conduct electricity."
+        : "Cu²⁺ and Cl⁻ vibrate independently in fixed positions. The solid does not conduct electricity."
       : sim().explanation;
 
     ctx.fillText(explanation, W/2, 102);
@@ -991,7 +1010,7 @@
       state.history.push(snapshot());
       if(state.history.length>HISTORY_FRAMES) state.history.shift();
 
-      if(isSolidPbBr2()){
+      if(isSolidElectrolyte()){
         state.latticeTime += dt;
         state.solidPulse = Math.max(0, state.solidPulse - dt);
       }
