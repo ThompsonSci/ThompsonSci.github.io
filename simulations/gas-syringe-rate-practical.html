@@ -291,6 +291,7 @@ function createParticleScene(concentrationIndex) {
     seed = (seed*1664525 + 1013904223) >>> 0;
     return seed/4294967296;
   };
+  // Keep the particle count ratio proportional to the 1.0:1.5 concentration ratio.
   const count = concentrationIndex === 0 ? 16 : 24;
   const used = [];
   function spawnIon(kind) {
