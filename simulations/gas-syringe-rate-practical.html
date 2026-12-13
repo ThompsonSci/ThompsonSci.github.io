@@ -106,8 +106,8 @@ footer a{color:var(--accent-dark);text-underline-offset:2px}
 </div></header>
 <main class="wrap">
   <nav aria-label="Hydrochloric acid concentration">
-    <button class="dilute" data-page="0" aria-pressed="true"><span class="sample-dot" aria-hidden="true"></span>1.0 mol/dm³ · Dilute</button>
-    <button class="concentrated" data-page="1" aria-pressed="false" disabled><span class="sample-dot" aria-hidden="true"></span>1.5 mol/dm³ · More concentrated</button>
+    <button class="dilute" data-page="0" aria-pressed="true"><span class="sample-dot" aria-hidden="true"></span>Dilute</button>
+    <button class="concentrated" data-page="1" aria-pressed="false" disabled><span class="sample-dot" aria-hidden="true"></span>More concentrated</button>
   </nav>
 
   <div class="workspace">
@@ -142,20 +142,20 @@ footer a{color:var(--accent-dark);text-underline-offset:2px}
     <div>
       <section class="visual" aria-labelledby="graph-title">
         <div class="panel-head"><h2 id="graph-title">Hydrogen volume over time</h2></div>
-        <div class="legend"><span class="dilute">1.0 mol/dm³ HCl</span><span class="concentrated">1.5 mol/dm³ HCl</span></div>
+        <div class="legend"><span class="dilute">Dilute HCl</span><span class="concentrated">More concentrated HCl</span></div>
         <div class="chart" id="graph"></div>
       </section>
       <details class="table-details">
         <summary>Recorded readings</summary>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Recorded readings table">
           <table>
-            <thead><tr><th scope="col">Time (s)</th><th scope="col">1.0 mol/dm³<br>H₂ (cm³)</th><th scope="col">1.5 mol/dm³<br>H₂ (cm³)</th></tr></thead>
+            <thead><tr><th scope="col">Time (s)</th><th scope="col">Dilute<br>H₂ (cm³)</th><th scope="col">More concentrated<br>H₂ (cm³)</th></tr></thead>
             <tbody id="result-rows"></tbody>
           </table>
         </div>
       </details>
       <section class="questions" id="questions" aria-label="Questions about the results" hidden>
-        <details><summary>Which reaction was faster?</summary><p>The 1.5 mol/dm³ curve is steeper at the start. In the first 20 s it produces 26 cm³, compared with 19 cm³ for the 1.0 mol/dm³ acid. The mean rates over that interval are 1.30 and 0.95 cm³/s respectively.</p></details>
+        <details><summary>Which reaction was faster?</summary><p>The more concentrated curve is steeper at the start. In the first 20 s it produces 26 cm³, compared with 19 cm³ for the dilute acid. The mean rates over that interval are 1.30 and 0.95 cm³/s respectively.</p></details>
         <details><summary>Why does a higher concentration increase the rate?</summary><p>There are more hydrogen ions per unit volume, so they collide with the magnesium surface more frequently. Hydrochloric acid is a strong acid in both runs. Changing its concentration changes the number of acid particles per unit volume.</p></details>
         <details><summary>Why do the curves reach the same volume?</summary><p>The same amount of magnesium reacts in each run and the acid is in excess in both. The more concentrated acid produces the same total volume of hydrogen sooner.</p></details>
         <details><summary>Why fit the bung promptly?</summary><p>Hydrogen starts to form as soon as the magnesium touches the acid. If some hydrogen escapes before the bung is fitted, the syringe will record too little gas.</p></details>
@@ -170,7 +170,7 @@ footer a{color:var(--accent-dark);text-underline-offset:2px}
 <script>
 "use strict";
 
-const concentrations = ["1.0","1.5"];
+const concentrations = ["Dilute","More concentrated"];
 const curves = [
   [0,10,19,26,32,37,41,44,46,48,48],
   [0,15,26,34,40,45,48,48,48,48,48]
@@ -309,6 +309,7 @@ function createParticleScene(concentrationIndex) {
     hydrogens:Array.from({length:count},()=>spawnIon("hydrogen")),
     chlorides:Array.from({length:count},()=>spawnIon("chloride")),
     metals:metalAtoms.map(([x,y])=>({x,y,hits:0})),
+    products:metalAtoms.map(([x,y])=>({kind:"magnesium",x,y:y-17,vx:(random()-.5)*1.5,vy:-.6-random()*.9,r:10})),
     approachStarts:Array(metalAtoms.length).fill(null),
     reacted:Array(metalAtoms.length).fill(false),
     gasBubbles:[]
@@ -347,18 +348,22 @@ function moveIon(ion,frameScale) {
 function drawCanvasIon(ion,label) {
   const ctx=particleContext;
   const hydrogen=ion.kind==="hydrogen";
+  const chloride=ion.kind==="chloride";
+  const magnesium=ion.kind==="magnesium";
+  ctx.globalAlpha=chloride?.46:magnesium?.52:1;
   ctx.beginPath();
   ctx.arc(ion.x,ion.y,ion.r,0,Math.PI*2);
-  ctx.fillStyle=hydrogen?"#fff4f2":"#edf3ff";
-  ctx.strokeStyle=hydrogen?"#ae514f":"#537caf";
+  ctx.fillStyle=hydrogen?"#fff4f2":magnesium?"#f4f1f7":"#edf3ff";
+  ctx.strokeStyle=hydrogen?"#ae514f":magnesium?"#c7bfd1":"#9fb1c7";
   ctx.lineWidth=2;
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle="#24384a";
+  ctx.fillStyle=magnesium?"#91889a":chloride?"#8197ae":"#24384a";
   ctx.font="700 10px system-ui, sans-serif";
   ctx.textAlign="center";
   ctx.textBaseline="middle";
   ctx.fillText(label,ion.x,ion.y);
+  ctx.globalAlpha=1;
 }
 
 function drawParticleModel(time,stage,deltaMs=16.67) {
@@ -388,6 +393,7 @@ function drawParticleModel(time,stage,deltaMs=16.67) {
   const running=stage==="running" || stage==="done";
   for (const ion of scene.hydrogens) if (!ion.consumed) moveIon(ion,frameScale);
   for (const ion of scene.chlorides) moveIon(ion,frameScale);
+  for (let i=0;i<scene.products.length;i++) if (scene.reacted[i]) moveIon(scene.products[i],frameScale);
 
   if (running) {
     for (let i=0;i<scene.metals.length;i++) {
@@ -429,23 +435,8 @@ function drawParticleModel(time,stage,deltaMs=16.67) {
       ctx.textBaseline="middle";
       ctx.fillText("Mg",metal.x,metal.y);
     } else {
-      const age=Math.max(0,time-collisionTimes[page][i]);
-      const productY=metal.y-17-Math.min(age*6,42);
-      const ionX=metal.x+(i%2?1:-1)*Math.min(age,8);
-      ctx.globalAlpha=.48;
-      ctx.beginPath();
-      ctx.arc(ionX,productY,10,0,Math.PI*2);
-      ctx.fillStyle="#f4f1f7";
-      ctx.strokeStyle="#c7bfd1";
-      ctx.lineWidth=1.4;
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle="#91889a";
-      ctx.font="700 9px system-ui, sans-serif";
-      ctx.textAlign="center";
-      ctx.textBaseline="middle";
-      ctx.fillText("Mg²⁺",ionX,productY);
-      ctx.globalAlpha=1;
+      const product=scene.products[i];
+      drawCanvasIon(product,"Mg²⁺");
     }
   }
   for (const ion of scene.chlorides) drawCanvasIon(ion,"Cl⁻");
@@ -530,7 +521,7 @@ function render() {
     tab.setAttribute("aria-pressed",i === page);
   });
   $("apparatus").className = "scene " + trialClasses[page];
-  $("scene-subtitle").textContent = concentrations[page] + " mol/dm³ hydrochloric acid";
+  $("scene-subtitle").textContent = concentrations[page] + " hydrochloric acid";
   const messages = {
     empty:"Prepare a fresh 50 cm³ portion of acid for this run.",
     ready:"The syringe reads zero. Use a clean 3 cm strip of magnesium ribbon.",
@@ -542,7 +533,7 @@ function render() {
     empty:"Measure the acid and zero the syringe",
     ready:"Add magnesium, fit bung and start",
     running:"Reaction running…",
-    done:"Try 1.5 mol/dm³"
+    done:"Try more concentrated acid"
   };
   $("action").textContent = labels[stage];
   $("action").disabled = stage === "running";
