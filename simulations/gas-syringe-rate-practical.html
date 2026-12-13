@@ -50,6 +50,16 @@ li[aria-current="step"]{color:var(--ink);background:var(--accent-light);border-r
 .lens-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid #c7d7e8;border-radius:8px;background:#fff;color:var(--accent-dark);font-size:.84rem;font-weight:650;padding:6px 8px;min-height:34px}
 .lens-toggle:hover,.lens-toggle[aria-expanded="true"]{background:var(--accent-light)}
 .lens-toggle svg{width:17px;height:17px;flex:none}
+.magnifier{transform-box:view-box;transform-origin:0 0;transition:transform .72s cubic-bezier(.2,.75,.25,1)}
+.magnifier-glass{fill:#fff;fill-opacity:.82;stroke:#1759b8;stroke-width:3}
+.magnifier-rim{fill:none;stroke:#fff;stroke-width:1}
+.magnifier-handle{stroke:#1759b8;stroke-width:8;stroke-linecap:round}
+.magnifier-handle-core{stroke:#9ec1e8;stroke-width:3;stroke-linecap:round}
+.magnifier-particles{opacity:0;transition:opacity .2s ease .45s}
+.magnifier-particles.is-visible{opacity:1}
+.ion-drift{transform-box:fill-box;transform-origin:center;animation:ion-drift 2.4s ease-in-out infinite alternate}
+.particle-hydrogen .ion-drift{animation-duration:1.6s}
+@keyframes ion-drift{to{transform:translate(4px,-5px)}}
 .particles{margin-top:13px}
 .particles .panel-head{padding-bottom:8px}
 .particles-equation{padding:10px 15px 13px;border-top:1px solid var(--line);font-size:.85rem}
@@ -86,7 +96,7 @@ footer a{color:var(--accent-dark);text-underline-offset:2px}
 @keyframes flow{to{stroke-dashoffset:-29}}
 @media(max-width:780px){.wrap{width:calc(100% - 40px)}header .wrap{padding-block:26px 18px}.workspace{grid-template-columns:1fr;gap:15px}}
 @media(max-width:480px){.wrap{width:calc(100% - 28px)}header .wrap{flex-wrap:wrap;gap:10px}h1{font-size:clamp(1.85rem,8vw,2.6rem)}nav{margin-bottom:14px}nav button{font-size:.77rem;padding:6px}.visual{border-radius:13px}.panel-head{padding:13px 13px 0}.readout{padding:8px 13px 11px}}
-@media(prefers-reduced-motion:reduce){.bubble,.flow{animation:none}}
+@media(prefers-reduced-motion:reduce){.bubble,.flow,.ion-drift{animation:none}.magnifier{transition:none}.magnifier-particles{transition:none}}
 </style>
 </head>
 <body>
@@ -248,6 +258,27 @@ const apparatus = `
     <text x="399" y="237" class="diagram-label">Hydrogen gas</text>
     <path d="M390 231L365 216L333 167" class="diagram-line"/>
   </g>
+  <g id="magnifier" class="magnifier" transform="translate(642 38) scale(.38)" aria-hidden="true">
+    <path class="magnifier-handle" d="M27 27L54 54"/>
+    <path class="magnifier-handle-core" d="M27 27L54 54"/>
+    <circle class="magnifier-glass" r="34"/>
+    <circle class="magnifier-rim" r="30"/>
+    <g id="magnifier-particles" class="magnifier-particles" clip-path="url(#magnifier-clip)">
+      <defs><clipPath id="magnifier-clip"><circle r="29"/></clipPath></defs>
+      <circle r="29" fill="#e6f6fa"/>
+      <g font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central">
+        <g class="particle-hydrogen ion-drift"><circle cx="-13" cy="-15" r="5.4" fill="#ffe9e8" stroke="#ae514f" stroke-width="1.2"/><text x="-13" y="-15" font-size="5.5" font-weight="700" fill="#24384a">H⁺</text></g>
+        <g class="particle-hydrogen ion-drift" style="animation-delay:-.8s"><circle cx="13" cy="-13" r="5.4" fill="#ffe9e8" stroke="#ae514f" stroke-width="1.2"/><text x="13" y="-13" font-size="5.5" font-weight="700" fill="#24384a">H⁺</text></g>
+        <g class="ion-drift" style="animation-duration:3s"><circle cx="22" cy="2" r="5.3" fill="#e3eeff" stroke="#537caf" stroke-width="1.1"/><text x="22" y="2" font-size="5" font-weight="700" fill="#24384a">Cl⁻</text></g>
+        <g fill="#d5e0e6" stroke="#587387" stroke-width="1.2">
+          <circle cx="-27" cy="17" r="7.2"/><circle cx="-12.6" cy="17" r="7.2"/><circle cx="1.8" cy="17" r="7.2"/><circle cx="16.2" cy="17" r="7.2"/><circle cx="30.6" cy="17" r="7.2"/>
+        </g>
+        <g font-size="5.2" font-weight="700" fill="#24384a">
+          <text x="-27" y="17">Mg</text><text x="-12.6" y="17">Mg</text><text x="1.8" y="17">Mg</text><text x="16.2" y="17">Mg</text><text x="30.6" y="17">Mg</text>
+        </g>
+      </g>
+    </g>
+  </g>
   <path d="M363 95L375 112M135 77L151 88M182 223L222 218" class="diagram-line"/>
   <text x="33" y="72" class="diagram-label">Delivery tube</text>
   <text x="227" y="222" class="diagram-label">Conical flask</text>
@@ -265,7 +296,7 @@ const particleStyle = {
   magnesiumIon: ["Mg²⁺","#efe5ff","#8262ad"],
   magnesium: ["Mg","#d5e0e6","#587387"]
 };
-const atoms = [0,5,1,4,2,3].map(i=>[124+i*50,181+(i%2)*7]);
+const atoms = Array.from({length:6},(_,i)=>[132+i*30,183]);
 const totalGas = curves[0].at(-1);
 
 function timeAtVolume(readings,volume) {
@@ -277,8 +308,9 @@ const collisionTimes = curves.map(readings=>atoms.map((_,i)=>timeAtVolume(readin
 
 function ion(kind,x,y,r=11) {
   const [label,fill,stroke] = particleStyle[kind];
-  return '<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+')"><circle r="'+r+
-    '" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.35"/><text class="particle-label">'+label+'</text></g>';
+  const moving = kind === "hydrogen" || kind === "chloride";
+  return '<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+')" class="particle-'+kind+'"><g class="'+(moving?'ion-drift':'')+'"><circle r="'+r+
+    '" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.35"/><text class="particle-label">'+label+'</text></g></g>';
 }
 
 function spectatorIons(count,time) {
@@ -308,7 +340,7 @@ function reactingParticles(time,stage) {
       const pair = [-1,1].map(sign=>ion("hydrogen",
         x+sign*(8+8*(1-approach))+Math.sin(wave+sign)*(1-approach)*7,
         y-17-(56+sign*10)*(1-approach)+Math.cos(wave-sign)*(1-approach)*8)).join("");
-      return stage === "ready" ? pair : ion("magnesium",x,y,15)+pair;
+      return ion("magnesium",x,y,15)+pair;
     }
     const spread = Math.min(age,13);
     const product = ion("magnesiumIon",x+spread*(i%2?1.8:-1.8)+Math.sin(age*.24)*5,y-1-3.5*spread,13);
@@ -495,10 +527,19 @@ tabs.forEach((tab,index)=>tab.addEventListener("click",()=>{
 $("lens-toggle").addEventListener("click",()=>{
   lensOpen = !lensOpen;
   $("lens-toggle").setAttribute("aria-expanded",lensOpen);
-  $("particle-view").hidden = !lensOpen;
   const stage = runs[page].stage;
+  $("magnifier").setAttribute("transform",lensOpen ? "translate(154 265) scale(.84)" : "translate(642 38) scale(.38)");
+  $("magnifier-particles").classList.toggle("is-visible",lensOpen);
   show("lens-target",lensOpen && stage !== "empty");
-  if (lensOpen) renderParticles(apparatusTime,stage);
+  if (lensOpen) {
+    window.setTimeout(()=>{
+      if (!lensOpen) return;
+      $("particle-view").hidden = false;
+      renderParticles(apparatusTime,runs[page].stage);
+    },motion.matches ? 0 : 650);
+  } else {
+    $("particle-view").hidden = true;
+  }
 });
 
 $("reset").addEventListener("click",()=>{
