@@ -21,12 +21,53 @@ const formula=(atoms,bonds)=>bonds.map(([i,j,n=1])=>{let [x,y]=atoms[i],[u,v]=at
 const methane=formula([[180,110,'C'],[180,45,'H'],[180,175,'H'],[115,110,'H'],[245,110,'H']],[[0,1],[0,2],[0,3],[0,4]]);
 const eth=(double=false,alcohol=false,acid=false)=>{let a=[[135,110,'C'],[205,110,'C'],[135,48,'H'],[135,172,'H'],[70,110,'H'],[205,48,acid?'O':'H'],[205,172,acid?'OH':'H'],[275,110,alcohol?'OH':'H']];let b=[[0,1,double?2:1],[0,2],[0,3],[1,5,acid?2:1],[1,6]];if(!double)b.push([0,4]);if(!double&&!acid)b.push([1,7]);let used=new Set(b.flatMap(([i,j])=>[i,j]));let indices=[...used].sort((i,j)=>i-j);return formula(indices.map(i=>a[i]),b.map(([i,j,n])=>[indices.indexOf(i),indices.indexOf(j),n]))};
 const repeat=(styrene=false)=>formula([[145,110,'C'],[215,110,'C'],[145,49,styrene?'C₆H₅':'H'],[215,49,'H'],[145,170,'H'],[215,170,'H']],[[0,1],[0,2],[1,3],[0,4],[1,5]])+P('M66 110H130M230 110H294M115 30H102V190H115M245 30H258V190H245')+T(274,188,'n',20);
-const atom=(which='electron')=>{let s=circle(180,110,16,'#ccc')+arr(2,i=>circle(180,110,48+i*35,'none','#555'))+dots([[176,106,5,'white'],[187,115,5,'#888'],[180,62,5,'#222'],[180,158,5,'#222'],[263,110,5,'#222'],[97,110,5,'#222'],[180,27,5,'#222'],[180,193,5,'#222']]);return s+(which==='electron'?label(310,60,263,110):which==='shell'?label(305,48,225,41):label(55,55,166,99))};
+const atom=(which='electron')=>{
+let s=arr(2,i=>circle(180,110,48+i*35,'none','#555'))+circle(180,110,24,'#eee')+
+dots([[180,62,5,'#222'],[180,158,5,'#222'],[263,110,5,'#222'],[97,110,5,'#222'],[180,27,5,'#222'],[180,193,5,'#222']]);
+let k=0;for(let row=0;row<4;row++){let n=row===0||row===3?2:4;for(let col=0;col<n;col++){let x=180+(col-(n-1)/2)*10.5,y=110+(row-1.5)*10.5,proton=k++%2===0;s+=circle(x,y,5,proton?'#777':'white','#333');if(proton)s+='<text x="'+x+'" y="'+y+'" font-size="8" font-family="Arial" fill="white" text-anchor="middle" dominant-baseline="central">+</text>';}}
+return s+(which==='electron'?label(310,60,263,110):which==='shell'?label(305,37,238.69,51.31):label(55,55,159,98.38));
+};
 const particles=(type)=>{let s=R(55,25,250,170);if(type==='solid'||type==='liquid'||type==='gas'){let a=type==='solid'?Array.from({length:24},(_,i)=>[105+i%6*30,78+Math.floor(i/6)*30]):type==='liquid'?[[90,168],[117,167],[143,170],[171,165],[198,169],[225,171],[251,168],[277,169],[107,142],[133,145],[158,138],[185,143],[211,139],[241,143],[267,140],[121,116],[151,116],[179,118],[209,114],[250,115]]:[[85,50],[260,60],[173,72],[120,112],[284,133],[77,177],[205,181],[166,143]];return s+dots(a.map(([x,y])=>[x,y,12,'#ccc']))}let group=[[105,65],[245,65],[175,155]];return s+group.map(([x,y],i)=>type==='element'?dots([[x-10,y,10,'#aaa'],[x+10,y,10,'#aaa']]):type==='compound'?dots([[x-10,y,10,'#aaa'],[x+10,y,10,'white']]):i===1?dots([[x-10,y,10,'#aaa'],[x+10,y,10,'white']]):dots([[x,y,10,'#aaa']])).join('')};
 const alloy=()=>arr(5,y=>arr(7,x=>{let big=(x===2&&y===2)||(x===5&&y===1);return circle(75+x*35+(y%2)*10+(big?4:0),35+y*36+(big?4:0),big?18:13,big?'#888':'white')}));
 const metalArt=()=>R(67,20,226,180,'#ddd')+arr(3,y=>arr(4,x=>circle(95+x*56,51+y*60,17,'white')+T(95+x*56,51+y*60,'+',18)))+arr(2,y=>arr(3,x=>T(123+x*56,80+y*60,'−',17)));
 const lattice=()=>{let s='';for(let z=2;z>=0;z--)for(let y=0;y<3;y++)for(let x=0;x<3;x++){let n=(x+y+z)%2;s+=circle(142+x*36+z*16,76+y*36-z*10,n?14:22,n?'#ffffff':'#acacac','#333333')}for(let y=0;y<3;y++)for(let x=0;x<3;x++)s+=T(142+x*36,76+y*36+.5,(x+y)%2?'+':'−',17);return s};
 const hexlayers=()=>arr(3,z=>{let vertices=new Map(),edges=new Map();for(let c=0;c<4;c++)for(let r=0;r<2;r++){let x=100+c*48+(z%2)*12,y=18+z*77+r*20+(c%2)*10;let p=[[x-32,y],[x-16,y-10],[x+16,y-10],[x+32,y],[x+16,y+10],[x-16,y+10]];p.forEach((a,i)=>{let b=p[(i+1)%6];vertices.set(a.join(),a);edges.set([a.join(),b.join()].sort().join('|'),[a,b])})}return [...edges.values()].map(([a,b])=>line(a,b)).join('')+[...vertices.values()].map(p=>circle(...p,3.8,'#333')).join('')});
+// Carbon frameworks use shared vertices and bonds, not disconnected hexagon icons.
+const honeycomb=(cols,rows,periodic=false)=>{
+const vertices=new Map(),edges=new Map(),period=2*rows;
+const key=(x,y)=>x+','+(periodic?((y%period)+period)%period:y);
+for(let c=0;c<cols;c++)for(let r=0;r<rows;r++){
+const cx=3*c,cy=2*r+c%2;
+const ring=[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].map(([x,y])=>[cx+x,cy+y]);
+ring.forEach((p,i)=>{const a=key(...p),b=key(...ring[(i+1)%6]);vertices.set(a,a.split(',').map(Number));edges.set([a,b].sort().join('|'),[a,b]);});
+}
+return {vertices,edges};
+};
+const grapheneArt=()=>{
+const {vertices,edges}=honeycomb(5,4),p=new Map([...vertices].map(([k,[x,y]])=>[k,[82+x*17+y*4,30+y*17]]));
+return [...edges.values()].map(([a,b])=>line(p.get(a),p.get(b),1.5)).join('')+[...p.values()].map(v=>circle(...v,3.2,'#333')).join('');
+};
+const nanotubeArt=()=>{
+const {vertices,edges}=honeycomb(7,8,true),p=new Map([...vertices].map(([k,[x,y]])=>{let a=y*Math.PI/8;return [k,[63+x*11+23*Math.cos(a),110+63*Math.sin(a),Math.cos(a)]];}));
+const bonds=[...edges.values()].map(([a,b])=>[p.get(a),p.get(b)]).sort((a,b)=>a[0][2]+a[1][2]-b[0][2]-b[1][2]);
+let out=bonds.map(([a,b])=>line(a,b,1.4,a[2]+b[2]<0?'#b8b8b8':'#333')).join('');
+out+=[...p.values()].sort((a,b)=>a[2]-b[2]).map(([x,y,z])=>circle(x,y,2.4,z<0?'#bbb':'#333',z<0?'#aaa':'#333')).join('');
+return out;
+};
+// Truncate each edge of a regular icosahedron at one third: 60 vertices, 90 bonds.
+const c60Art=()=>{
+const g=(1+Math.sqrt(5))/2,v=[];for(const a of [-1,1])for(const b of [-g,g])v.push([0,a,b],[a,b,0],[b,0,a]);
+const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
+const adj=v.map((a,i)=>v.map((b,j)=>Math.abs(dist(a,b)-2)<1e-7?j:-1).filter(j=>j>=0));
+let pts=new Map(),edges=new Map();const bond=(a,b)=>edges.set([a,b].sort().join('|'),[a,b]);
+for(let i=0;i<v.length;i++)for(const j of adj[i]){
+const k=i+','+j;pts.set(k,v[i].map((x,d)=>(2*x+v[j][d])/3));bond(k,j+','+i);
+for(const l of adj[i])if(adj[j].includes(l))bond(k,i+','+l);
+}
+const p=new Map([...pts].map(([k,[x,y,z]])=>{let a=.35,b=.22,xx=x*Math.cos(a)+z*Math.sin(a),zz=-x*Math.sin(a)+z*Math.cos(a),yy=y*Math.cos(b)-zz*Math.sin(b),depth=y*Math.sin(b)+zz*Math.cos(b);return [k,[180+xx*55,110+yy*55,depth]];}));
+const bonds=[...edges.values()].map(([a,b])=>[p.get(a),p.get(b)]).sort((a,b)=>a[0][2]+a[1][2]-b[0][2]-b[1][2]);
+return bonds.map(([a,b])=>line(a,b,1.4,a[2]+b[2]<0?'#c3c3c3':'#333')).join('')+[...p.values()].sort((a,b)=>a[2]-b[2]).map(([x,y,z])=>circle(x,y,2.8,z<0?'#ccc':'#333',z<0?'#aaa':'#333')).join('');
+};
 const chains=()=>arr(4,j=>{let p=Array.from({length:10},(_,i)=>[45+i*29,35+j*48+(i%2?13:0)]);return p.slice(1).map((v,i)=>line(p[i],v,2)).join('')+p.map(v=>circle(...v,6,'#aaa')).join('')});
 const dotcross=()=>circle(150,110,53,'none')+circle(210,110,53,'none')+T(133,110,'H',22)+T(227,110,'H',22)+circle(180,98,4,'#222')+P('M175 117l10 10m0-10l-10 10');
 const beaker=(x,y,w,h)=>P('M'+(x+2)+' '+(y+h*.55)+'H'+(x+w-2)+'V'+(y+h-6)+'Q'+(x+w-2)+' '+(y+h-2)+' '+(x+w-8)+' '+(y+h-2)+'H'+(x+8)+'Q'+(x+2)+' '+(y+h-2)+' '+(x+2)+' '+(y+h-6)+'Z','#dedede',1)+P('M'+(x-6)+' '+y+'H'+x+'V'+(y+h-7)+'Q'+x+' '+(y+h)+' '+(x+7)+' '+(y+h)+'H'+(x+w-7)+'Q'+(x+w)+' '+(y+h)+' '+(x+w)+' '+(y+h-7)+'V'+y+'H'+(x+w+5));
@@ -110,6 +151,9 @@ add(2,metalArt(),'Name the small negative particles in this structure.','delocal
 add(2,diamond(false),structure,'giant covalent',['giant ionic','simple molecular','metallic'],['giant covalent structure','giant covalent lattice']);
 add(2,diamond(false),'Name this form of carbon.','diamond',['graphite','graphene','fullerene']);
 add(2,hexlayers(),'Name this form of carbon.','graphite',['diamond','graphene','fullerene']);
+add(2,grapheneArt(),'Name this form of carbon.','graphene',['graphite','diamond','buckminsterfullerene']);
+add(2,nanotubeArt(),'Name this form of carbon.','carbon nanotube',['graphene','buckminsterfullerene','graphite'],['nanotube','carbon nanotubes','nanotubes']);
+add(2,c60Art(),'Name this spherical carbon molecule.','buckminsterfullerene',['graphene','carbon nanotube','diamond'],['buckminster fullerene','fullerene','C60','C₆₀']);
 add(2,diamond(true)+T(83,35,'● Si',13)+T(265,35,'○ O',13),structure,'giant covalent',['simple molecular','giant ionic','metallic'],['giant covalent structure']);
 add(2,molecule(data[7]),structure,'simple molecular',['giant covalent','giant ionic','metallic'],['simple covalent','simple molecular structure','simple covalent structure']);
 add(2,methane,'Name this molecule.','methane',['ethane','ethene','ammonia'],['CH4','CH₄']);
@@ -163,7 +207,6 @@ add(8,chrom('baseline'),'Name the lower line labelled X.','baseline',['solvent f
 add(8,flame(),'Name this method of identifying metal ions.','flame test',['gas test','titration','chromatography'],['flame tests'],true);
 add(8,spectrum(),'Name the instrumental method that produces this spectrum for metal ions.','flame emission spectroscopy',['chromatography','mass spectrometry','titration'],['flame emission spectrometry'],true);
 add(8,beaker(102,36,156,160)+dots([[130,177,5,'#777'],[146,182,6,'#777'],[162,179,7,'#777'],[180,182,6,'#777'],[197,177,7,'#777'],[215,182,6,'#777'],[232,179,5,'#777']])+label(309,150,221,180),'Name the insoluble solid formed in a solution.','precipitate',['filtrate','solvent','solute']);
-add(9,atmosphere(),'Name the process in which atmospheric gases absorb infrared radiation emitted by Earth.','greenhouse effect',['acid rain','global dimming','photosynthesis'],['the greenhouse effect']);
 add(9,T(180,52,'C + O₂ → CO₂',26)+T(180,133,'CH₄ + 2O₂ → CO₂ + 2H₂O',20),'Which type of combustion is represented?','complete combustion',['incomplete combustion','thermal decomposition','neutralisation']);
 add(9,T(180,70,'2C + O₂ → 2CO',26)+T(180,132,'Limited oxygen',17),'Which type of combustion is represented?','incomplete combustion',['complete combustion','oxidation without burning','neutralisation']);
 add(10,water('sludge'),'Name the settled solid material labelled X.','sludge',['effluent','potable water','filtrate']);
