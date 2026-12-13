@@ -57,6 +57,7 @@ li[aria-current="step"]{color:var(--ink);background:var(--accent-light);border-r
 .magnifier-handle-core{stroke:#9ec1e8;stroke-width:4;stroke-linecap:round}
 .magnifier-particles{opacity:0;transition:opacity .12s ease .24s}
 .magnifier-particles.is-visible{opacity:1}
+#lab-svg.lens-open #solution-label,#lab-svg.lens-open #flask-label,#lab-svg.lens-open #flask-label-line{visibility:hidden}
 .ion-drift{transform-box:fill-box;transform-origin:center;animation:ion-drift .8s ease-in-out infinite alternate}
 .particle-hydrogen .ion-drift{animation-duration:.5s}
 @keyframes ion-drift{to{transform:translate(17px,-14px)}}
@@ -243,9 +244,10 @@ const apparatus = `
     <text x="399" y="237" class="diagram-label">Hydrogen gas</text>
     <path d="M390 231L365 216L333 167" class="diagram-line"/>
   </g>
-  <path d="M363 95L375 112M135 77L151 88M182 223L222 218" class="diagram-line"/>
+  <path d="M363 95L375 112M135 77L151 88" class="diagram-line"/>
+  <path id="flask-label-line" d="M182 223L222 218" class="diagram-line"/>
   <text x="33" y="72" class="diagram-label">Delivery tube</text>
-  <text x="227" y="222" class="diagram-label">Conical flask</text>
+  <text id="flask-label" x="227" y="222" class="diagram-label">Conical flask</text>
   <g id="solution-label" visibility="hidden"><path d="M215 255L258 260" class="diagram-line"/><text x="267" y="265" class="diagram-label">Hydrochloric acid</text></g>
   <g id="magnifier" class="magnifier" transform="translate(642 38) scale(.24)" aria-hidden="true">
     <path class="magnifier-handle" d="M77 77L112 112"/>
@@ -510,6 +512,7 @@ $("lens-toggle").addEventListener("click",()=>{
   $("magnifier").setAttribute("transform",lensOpen ? "translate(153 250) scale(1)" : "translate(642 38) scale(.24)");
   $("magnifier-particles").classList.toggle("is-visible",lensOpen);
   $("lens-label").textContent = lensOpen ? "Close magnifier" : "Magnify reaction";
+  $("lab-svg").classList.toggle("lens-open",lensOpen);
   show("lens-target",lensOpen && stage !== "empty");
   if (lensOpen) renderParticles(apparatusTime,stage);
 });
