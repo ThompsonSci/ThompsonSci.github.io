@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Measuring reaction rate with a gas syringe | ThompsonSci</title>
+<style>
+:root{color-scheme:light;--paper:#fff;--surface:#f5f7fa;--ink:#172333;--muted:#516174;--line:#e0e6ed;--accent:#1759b8;--accent-dark:#114793;--accent-light:#edf4fc;--dilute:#5093d1;--concentrated:#164584}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+.wrap{width:min(1180px,calc(100% - 64px));margin-inline:auto}
+header .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-block:35px 24px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:.86rem;font-weight:650}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2.1rem,4.8vw,3.7rem);font-weight:720;line-height:1.04;letter-spacing:-.055em}
+h2{font-size:1.21rem;font-weight:680;line-height:1.22;letter-spacing:-.028em}
+button,summary{font:inherit;color:inherit;cursor:pointer}
+button{touch-action:manipulation}
+:focus-visible{outline:3px solid #3077c9;outline-offset:3px}
+.reset{border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:8px 13px;font-size:.87rem;font-weight:620}
+.reset{white-space:nowrap}
+.reset:hover{background:#edf2f8;border-color:#bac9db}
+nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px;margin-bottom:20px;border-radius:13px;background:var(--surface)}
+nav button{min-height:44px;border:1px solid transparent;border-radius:9px;background:transparent;text-align:left;padding:7px 11px;font-size:.88rem;font-weight:620;line-height:1.3}
+.sample-dot{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;vertical-align:baseline;background:var(--trial-colour)}
+.dilute{--trial-colour:var(--dilute)}
+.concentrated{--trial-colour:var(--concentrated)}
+nav button:not(:disabled):hover{background:#e8eef6}
+nav button:disabled{color:#5e6d7e;cursor:default}
+nav [aria-pressed="true"],nav [aria-pressed="true"]:not(:disabled):hover{background:#fff;border-color:#d8e4f2;color:var(--accent-dark)}
+.workspace{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(15px,2.3vw,27px);align-items:start}
+.visual{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.panel-head{padding:19px 22px 0}
+.panel-head p,.muted{font-size:.89rem;color:var(--muted)}
+.panel-head p{margin-top:4px}
+.scene svg,.chart svg,.particles svg{display:block;width:100%;height:auto}
+.side{padding-top:13px}
+.status{font-size:.94rem}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.actions:empty{display:none}
+.primary{min-height:42px;border:1px solid var(--accent);border-radius:9px;padding:8px 13px;font-size:.9rem;font-weight:650;background:var(--accent);color:#fff;text-align:left}
+.primary:hover:not(:disabled){background:var(--accent-dark)}
+.primary:disabled{cursor:default;background:var(--surface);color:var(--muted);border-color:var(--line)}
+.method{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+ol{margin:8px 0 0;padding:0;list-style:none;counter-reset:method}
+li{position:relative;padding:6px 5px 7px 26px;counter-increment:method;color:var(--muted);font-size:.86rem}
+li::before{content:counter(method);position:absolute;left:5px;top:6px;color:var(--muted);font-weight:650}
+li[aria-current="step"]{color:var(--ink);background:var(--accent-light);border-radius:7px;font-weight:620}
+.readout{display:flex;gap:9px 16px;align-items:baseline;flex-wrap:wrap;padding:10px 22px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:.83rem}
+.lens-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid #c7d7e8;border-radius:8px;background:#fff;color:var(--accent-dark);font-size:.84rem;font-weight:650;padding:6px 8px;min-height:34px}
+.lens-toggle:hover,.lens-toggle[aria-expanded="true"]{background:var(--accent-light)}
+.lens-toggle svg{width:17px;height:17px;flex:none}
+.particles{margin-top:13px}
+.particles .panel-head{padding-bottom:8px}
+.particles-equation{padding:10px 15px 13px;border-top:1px solid var(--line);font-size:.85rem}
+.particle-label{font-size:10px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#24384a}
+.particle-key{font-size:.82rem;color:var(--muted);margin-top:4px}
+.readout output,.readout strong{color:var(--ink);font-size:1rem;font-weight:700;font-variant-numeric:tabular-nums}
+.equation{font-size:.86rem;color:var(--ink);margin-top:13px}
+.legend{display:flex;flex-wrap:wrap;gap:7px 18px;margin:8px 22px 0;font-size:.82rem;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:17px;border-top:3px solid var(--trial-colour);margin-right:6px;vertical-align:middle}
+.legend span+span::before{border-top-style:dashed}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line)}
+thead th{background:var(--surface);color:var(--muted)}
+tbody tr:last-child>*{border-bottom:0}
+tbody th{font-weight:580}
+.questions{margin-top:15px}
+.table-details{border-bottom:0}
+.table-details .table-wrap{margin-top:9px}
+details{border-bottom:1px solid var(--line);padding:10px 0;font-size:.9rem}
+summary{font-weight:650}
+details p{margin:6px 0 0;color:var(--muted)}
+footer{margin:24px 0;padding:12px 0 0;border-top:1px solid var(--line);color:var(--muted);font-size:.77rem}
+footer p+p{margin-top:4px}
+footer a{color:var(--accent-dark);text-underline-offset:2px}
+[hidden]{display:none!important}
+.diagram-label{fill:#243f58;font-size:17px;font-weight:650}
+.diagram-line{stroke:#688395;stroke-width:1.65;fill:none}
+.tick-label{fill:#334a61;font-size:13px;font-weight:650}
+.graph-text{fill:#43576b;font-size:13px}
+.bubble{animation:bubble 1.3s ease-out infinite}
+.flow{animation:flow 1.1s linear infinite}
+@keyframes bubble{from{transform:translateY(7px);opacity:0}38%{opacity:.9}to{transform:translateY(-17px);opacity:0}}
+@keyframes flow{to{stroke-dashoffset:-29}}
+@media(max-width:780px){.wrap{width:calc(100% - 40px)}header .wrap{padding-block:26px 18px}.workspace{grid-template-columns:1fr;gap:15px}}
+@media(max-width:480px){.wrap{width:calc(100% - 28px)}header .wrap{flex-wrap:wrap;gap:10px}h1{font-size:clamp(1.85rem,8vw,2.6rem)}nav{margin-bottom:14px}nav button{font-size:.77rem;padding:6px}.visual{border-radius:13px}.panel-head{padding:13px 13px 0}.readout{padding:8px 13px 11px}}
+@media(prefers-reduced-motion:reduce){.bubble,.flow{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><p class="eyebrow">AQA GCSE Chemistry · Required practical</p><h1>Measuring reaction rate with a gas syringe</h1></div>
+  <button class="reset" id="reset" type="button">Start again</button>
+</div></header>
+<main class="wrap">
+  <nav aria-label="Hydrochloric acid concentration">
+    <button class="dilute" data-page="0" aria-pressed="true"><span class="sample-dot" aria-hidden="true"></span>1.0 mol/dm³ · Dilute</button>
+    <button class="concentrated" data-page="1" aria-pressed="false" disabled><span class="sample-dot" aria-hidden="true"></span>1.5 mol/dm³ · More concentrated</button>
+  </nav>
+
+  <div class="workspace">
+    <div>
+      <section class="visual" aria-labelledby="scene-title">
+        <div class="panel-head"><h2 id="scene-title">Gas syringe and reaction flask</h2><p id="scene-subtitle"></p></div>
+        <div class="scene" id="apparatus"></div>
+        <div class="readout" aria-label="Current readings">
+          <span>Stopclock <strong id="clock">—</strong></span>
+          <span id="last-reading">No readings recorded yet</span>
+          <button class="lens-toggle" id="lens-toggle" type="button" aria-expanded="false" aria-controls="particle-view">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.25"/><path d="m12 12 5 5" stroke-linecap="round"/></svg>
+            Magnify reaction
+          </button>
+        </div>
+      </section>
+      <section class="visual particles" id="particle-view" hidden aria-labelledby="particle-title">
+        <div class="panel-head">
+          <h2 id="particle-title">Inside the flask</h2>
+          <p id="particle-status"></p>
+        </div>
+        <svg viewBox="0 0 500 218" role="img" aria-label="Magnified particle model of magnesium reacting with hydrogen ions in hydrochloric acid">
+          <defs><clipPath id="particle-clip"><rect x="13" y="8" width="474" height="199" rx="10"/></clipPath></defs>
+          <rect x="13" y="8" width="474" height="199" rx="10" fill="#eef4f7" stroke="#c8dbe5"/>
+          <g id="particle-layer" clip-path="url(#particle-clip)"></g>
+        </svg>
+        <div class="particles-equation">
+          <strong>Mg(s) + 2H⁺(aq) → Mg²⁺(aq) + H₂(g)</strong>
+          <p class="particle-key">Chloride ions (Cl⁻) stay in solution. Particle sizes and numbers are modelled.</p>
+        </div>
+      </section>
+      <div class="side">
+        <p class="status" id="status" role="status"></p>
+        <div class="actions"><button type="button" class="primary" id="action"></button></div>
+      </div>
+      <details class="method">
+        <summary>Method</summary>
+        <ol id="steps">
+          <li>Measure 50 cm³ of hydrochloric acid into the flask. Set the clamped gas syringe to zero.</li>
+          <li>Add a clean 3 cm strip of magnesium ribbon. Fit the bung promptly and start the stopclock.</li>
+          <li>The simulation records hydrogen volume at 10 s intervals and plots it on the graph.</li>
+          <li>Repeat with fresh acid and magnesium at the other concentration. Keep the starting temperature the same.</li>
+        </ol>
+        <p class="equation">Mg(s) + 2HCl(aq) → MgCl₂(aq) + H₂(g)</p>
+      </details>
+    </div>
+    <div>
+      <section class="visual" aria-labelledby="graph-title">
+        <div class="panel-head"><h2 id="graph-title">Hydrogen volume over time</h2></div>
+        <div class="legend"><span class="dilute">1.0 mol/dm³ HCl</span><span class="concentrated">1.5 mol/dm³ HCl</span></div>
+        <div class="chart" id="graph"></div>
+      </section>
+      <details class="table-details">
+        <summary>Recorded readings</summary>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Recorded readings table">
+          <table>
+            <thead><tr><th scope="col">Time (s)</th><th scope="col">1.0 mol/dm³<br>H₂ (cm³)</th><th scope="col">1.5 mol/dm³<br>H₂ (cm³)</th></tr></thead>
+            <tbody id="result-rows"></tbody>
+          </table>
+        </div>
+      </details>
+      <section class="questions" id="questions" aria-label="Questions about the results" hidden>
+        <details><summary>Which reaction was faster?</summary><p>The 1.5 mol/dm³ curve is steeper at the start. In the first 20 s it produces 26 cm³, compared with 19 cm³ for the 1.0 mol/dm³ acid. The mean rates over that interval are 1.30 and 0.95 cm³/s respectively.</p></details>
+        <details><summary>Why does a higher concentration increase the rate?</summary><p>There are more hydrogen ions per unit volume, so they collide with the magnesium surface more frequently. Hydrochloric acid is a strong acid in both runs. Changing its concentration changes the number of acid particles per unit volume.</p></details>
+        <details><summary>Why do the curves reach the same volume?</summary><p>The same amount of magnesium reacts in each run and the acid is in excess in both. The more concentrated acid produces the same total volume of hydrogen sooner.</p></details>
+        <details><summary>Why fit the bung promptly?</summary><p>Hydrogen starts to form as soon as the magnesium touches the acid. If some hydrogen escapes before the bung is fitted, the syringe will record too little gas.</p></details>
+      </section>
+    </div>
+  </div>
+  <footer>
+    <p>The syringe readings and timings are modelled. Each run takes 40 seconds and shows 100 seconds of simulated reaction time.</p>
+    <p>Method references · <a href="https://filestore.aqa.org.uk/resources/chemistry/AQA-8462-PRACTICALS-HB.PDF#page=18">AQA practical handbook</a> · <a href="https://www.aqa.org.uk/subjects/chemistry/gcse/chemistry-8462/specification/practical-assessment">AQA GCSE Chemistry specification</a></p>
+  </footer>
+</main>
+<script>
+"use strict";
+
+const concentrations = ["1.0","1.5"];
+const curves = [
+  [0,10,19,26,32,37,41,44,46,48,48],
+  [0,15,26,34,40,45,48,48,48,48,48]
+];
+const lastIndex = curves[0].length - 1;
+const interval = 10;
+const $ = id => document.getElementById(id);
+const tabs = [...document.querySelectorAll("[data-page]")];
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const runDuration = 40000;
+const trialClasses = ["dilute","concentrated"];
+const freshRun = () => ({stage:"empty", readings:[]});
+let runs = concentrations.map(freshRun);
+let page = 0;
+let frame = null;
+let lensOpen = false;
+let lastParticleFrame = "";
+let apparatusTime = 0;
+
+const scale = volume => 276 + 4.4 * volume;
+const tube = "M153 119V91Q153 79 168 79H227Q240 79 240 92V136Q240 145 251 145H271";
+const flask = "M134 124V177Q134 187 128 198L77 287Q64 310 93 310H213Q237 310 224 287L176 198Q171 187 171 177V124";
+const apparatus = `
+<svg id="lab-svg" viewBox="0 0 792 326" role="img" aria-label="Conical flask and gas syringe" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e4eef5"/></linearGradient>
+    <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#eaf1f5"/><stop offset=".55" stop-color="#c4d3dd"/><stop offset="1" stop-color="#8ea9ba"/></linearGradient>
+    <linearGradient id="flask-liquid" x2="0" y2="1"><stop stop-color="#c2e6ee"/><stop offset="1" stop-color="#9fcedc"/></linearGradient>
+    <clipPath id="solution-clip"><path d="${flask}Z"/></clipPath>
+  </defs>
+  <path d="M39 313H753" stroke="#d8e2eb" stroke-width="2"/>
+  <path d="M502 114V305" stroke="#8da7b8" stroke-width="7" stroke-linecap="round"/>
+  <rect x="447" y="303" width="112" height="10" rx="3" fill="#a4b8c6" stroke="#5a7587" stroke-width="1.8"/>
+  <path d="M489 128V119Q489 113 498 113H506Q515 113 515 119V128M490 164V170Q490 176 499 176H505Q514 176 514 170V164" fill="none" stroke="#587384" stroke-width="5"/>
+  <path d="${flask}Z" fill="url(#glass)"/>
+  <ellipse cx="152.5" cy="124" rx="18.5" ry="4" fill="#edf7fc" stroke="#51798d" stroke-width="2"/>
+  <g clip-path="url(#solution-clip)" id="acid" visibility="hidden">
+    <path d="M94 247Q151 261 209 247V253L245 320H59Z" fill="url(#flask-liquid)"/>
+    <path d="M95 247Q152 237 208 247Q152 261 95 247Z" fill="#def3f7" fill-opacity=".84" stroke="#76a7b9" stroke-width="1.4"/>
+    <g id="bubbles" visibility="hidden">
+      ${[[117,284],[129,277],[146,293],[159,272],[170,283],[184,267],[195,292],[153,283]].map(([x,y],i)=>`<circle class="bubble" cx="${x}" cy="${y}" r="${3+i%3}" fill="#eaf9fd" stroke="#73acc2" style="animation-delay:-${i*.19}s"/>`).join("")}
+    </g>
+    <g transform="translate(154 296)"><path id="ribbon" d="M-33-2L-15-7 0-2 16-7 29-3 24 2 14 0 0 5-16 0-29 4Z" fill="#a9b8c3" stroke="#567083" stroke-width="1.2" visibility="hidden"/></g>
+  </g>
+  <path d="${flask}" fill="none" stroke="#51798d" stroke-width="2.8" stroke-linejoin="round"/>
+  <circle id="lens-target" cx="153" cy="280" r="24" fill="none" stroke="#1759b8" stroke-dasharray="4 4" stroke-width="2" visibility="hidden"/>
+  <g>
+    <path id="bung" d="M130 113H175L170 134H135Z" fill="#657f90" stroke="#4b6476" stroke-width="1.8"/>
+    <path d="${tube}" fill="none" stroke="#658496" stroke-width="7" stroke-linecap="round"/>
+    <path d="${tube}" fill="none" stroke="#eff8fd" stroke-width="4.2" stroke-linecap="round"/>
+    <path id="gas-flow" class="flow" d="${tube}" fill="none" stroke="#6bb5d0" stroke-width="2.7" stroke-dasharray="5 9.5" visibility="hidden"/>
+  </g>
+  <path d="M259 140H273V150H259Z" fill="#c5dbe6" stroke="#51798d" stroke-width="1.8"/>
+  <rect x="271" y="117" width="274" height="54" rx="5" fill="url(#glass)" stroke="#51798d" stroke-width="2.5"/>
+  <rect id="gas" x="276" y="124" height="40" width="0" fill="var(--trial-colour)" fill-opacity=".42"/>
+  <g stroke="#536f83" stroke-width="1.05">
+    ${Array.from({length:61},(_,i)=>`<path d="M${scale(i)} 120v${i%10===0?13:i%5===0?9:5}"/>`).join("")}
+  </g>
+  ${Array.from({length:7},(_,i)=>`<text x="${scale(i*10)}" y="194" text-anchor="middle" class="tick-label">${i*10}</text>`).join("")}
+  <text x="565" y="194" class="tick-label">cm³</text>
+  <g id="plunger">
+    <path d="M4 141H290v8H4Z" fill="url(#metal)" stroke="#728da0" stroke-width="1.5"/>
+    <rect x="290" y="126" width="9" height="38" rx="2.5" fill="#acbfcd" stroke="#537387" stroke-width="1.8"/>
+    <path d="M0 124H6V164H0Z" fill="#4c667c" fill-opacity=".86"/>
+    <path d="M0 126V166" stroke="#274359" stroke-width="1.7"/>
+  </g>
+  <path d="M544 111v66" stroke="#648498" stroke-width="2.6"/>
+  <text x="327" y="88" class="diagram-label">Gas syringe</text>
+  <g id="hydrogen-label" visibility="hidden">
+    <text x="399" y="237" class="diagram-label">Hydrogen gas</text>
+    <path d="M390 231L365 216L333 167" class="diagram-line"/>
+  </g>
+  <path d="M363 95L375 112M135 77L151 88M182 223L222 218" class="diagram-line"/>
+  <text x="33" y="72" class="diagram-label">Delivery tube</text>
+  <text x="227" y="222" class="diagram-label">Conical flask</text>
+  <g id="solution-label" visibility="hidden"><path d="M215 255L258 260" class="diagram-line"/><text x="267" y="265" class="diagram-label">Hydrochloric acid</text></g>
+</svg>`;
+$("apparatus").innerHTML = apparatus;
+
+function show(id, visible) {
+  $(id).setAttribute("visibility",visible ? "visible" : "hidden");
+}
+
+const particleStyle = {
+  hydrogen: ["H⁺","#ffe9e8","#ae514f"],
+  chloride: ["Cl⁻","#e3eeff","#537caf"],
+  magnesiumIon: ["Mg²⁺","#efe5ff","#8262ad"],
+  magnesium: ["Mg","#d5e0e6","#587387"]
+};
+const atoms = [0,5,1,4,2,3].map(i=>[124+i*50,181+(i%2)*7]);
+const totalGas = curves[0].at(-1);
+
+function timeAtVolume(readings,volume) {
+  const index = readings.findIndex(reading=>reading >= volume);
+  const start = readings[index-1];
+  return interval*(index-1+(volume-start)/(readings[index]-start));
+}
+const collisionTimes = curves.map(readings=>atoms.map((_,i)=>timeAtVolume(readings,totalGas*(i+1)/atoms.length)));
+
+function ion(kind,x,y,r=11) {
+  const [label,fill,stroke] = particleStyle[kind];
+  return '<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+')"><circle r="'+r+
+    '" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.35"/><text class="particle-label">'+label+'</text></g>';
+}
+
+function spectatorIons(count,time) {
+  return Array.from({length:count},(_,i)=>{
+    const x = 42+(i%8)*(418/7)+Math.sin(time*.26+i*2.1)*8;
+    const y = 26+Math.floor(i/8)*30+Math.cos(time*.21+i*1.7)*4;
+    return ion("chloride",x,y);
+  }).join("");
+}
+
+function excessIons(count,time) {
+  return Array.from({length:count},(_,i)=>{
+    const side = i%2 === 0 ? 1 : -1;
+    const x = 250+side*(162+(Math.floor(i/2)%3)*23)+Math.sin(time*.33+i)*4;
+    const y = 108+Math.floor(i/6)*32+Math.cos(time*.23+i)*6;
+    return ion("hydrogen",x,y);
+  }).join("");
+}
+
+function reactingParticles(time,stage) {
+  const times = collisionTimes[page];
+  return atoms.map(([x,y],i)=>{
+    const age = time-times[i];
+    if (age < 0) {
+      const approach = stage === "ready" ? 0 : Math.max(0,1+age/8);
+      const wave = time*.5+i;
+      const pair = [-1,1].map(sign=>ion("hydrogen",
+        x+sign*(8+8*(1-approach))+Math.sin(wave+sign)*(1-approach)*7,
+        y-17-(56+sign*10)*(1-approach)+Math.cos(wave-sign)*(1-approach)*8)).join("");
+      return stage === "ready" ? pair : ion("magnesium",x,y,15)+pair;
+    }
+    const spread = Math.min(age,13);
+    const product = ion("magnesiumIon",x+spread*(i%2?1.8:-1.8)+Math.sin(age*.24)*5,y-1-3.5*spread,13);
+    if (age > 13) return product;
+    const lift = y-10-age*9;
+    const bubble = '<g transform="translate('+x+' '+lift.toFixed(1)+')" opacity="'+
+      Math.min(1,(14-age)/3).toFixed(2)+'"><circle r="16" fill="#effbff" fill-opacity=".87" stroke="#4c96b3" stroke-width="1.5"/>'+
+      '<circle cx="-3" cy="-4" r="3.7" fill="#9ed1df"/><circle cx="3" cy="-4" r="3.7" fill="#9ed1df"/>'+
+      '<text class="particle-label" y="5">H₂</text></g>';
+    return product+bubble;
+  }).join("");
+}
+
+function renderParticles(time,stage) {
+  const shownTime = motion.matches ? Math.floor(time/interval)*interval : Math.floor(time*5)/5;
+  const key = page+":"+stage+":"+shownTime;
+  if (key === lastParticleFrame) return;
+  lastParticleFrame = key;
+
+  const times = collisionTimes[page];
+  const messages = {
+    empty:"Add the acid to see the ions in solution.",
+    ready:"Hydrochloric acid contains hydrogen ions (H⁺) and chloride ions (Cl⁻).",
+    running:shownTime < times.at(-1) ?
+      "Hydrogen ions react at the magnesium surface. Dissolved magnesium ions and hydrogen gas form." :
+      "The magnesium has been used up. Excess acid and dissolved magnesium ions remain.",
+    done:"The magnesium has been used up. Excess acid and dissolved magnesium ions remain."
+  };
+  const status = $("particle-status");
+  if (status.textContent !== messages[stage]) status.textContent = messages[stage];
+  if (stage === "empty") {
+    $("particle-layer").innerHTML = "";
+    return;
+  }
+  const chlorideCount = page === 0 ? 16 : 24;
+  const excessHydrogen = chlorideCount - atoms.length*2;
+  $("particle-layer").innerHTML = '<rect x="13" y="8" width="474" height="199" fill="#e6f6fa"/>'+
+    spectatorIons(chlorideCount,shownTime)+
+    excessIons(excessHydrogen,shownTime)+
+    reactingParticles(shownTime,stage);
+}
+
+function drawApparatus(time, volume, stage, evolving = false) {
+  apparatusTime = time;
+  const x = scale(volume);
+  const remaining = Math.max(0,1-volume/totalGas);
+  $("gas").setAttribute("width",x-scale(0));
+  $("plunger").setAttribute("transform","translate("+x+" 0)");
+  $("ribbon").setAttribute("transform","scale("+Math.max(.1,remaining)+" 1)");
+  $("bung").setAttribute("transform",stage === "ready" ? "translate(0 -14)" : "");
+  show("hydrogen-label",volume >= 15);
+  show("acid",stage !== "empty");
+  show("lens-target",lensOpen && stage !== "empty");
+  show("solution-label",stage !== "empty");
+  show("ribbon",stage !== "empty" && stage !== "ready" && remaining > 0);
+  show("bubbles",evolving && remaining > 0);
+  show("gas-flow",evolving && remaining > 0);
+  const seconds = Math.floor(time);
+  const clockText = stage === "empty" || stage === "ready" ? "—" : seconds + " s";
+  if ($("clock").textContent !== clockText) $("clock").textContent = clockText;
+  if (lensOpen) renderParticles(time,stage);
+}
+
+function render() {
+  const run = runs[page];
+  const {stage,readings} = run;
+  tabs.forEach((tab,i)=>{
+    tab.disabled = stage === "running" || (i === 1 && runs[0].stage !== "done");
+    tab.setAttribute("aria-pressed",i === page);
+  });
+  $("apparatus").className = "scene " + trialClasses[page];
+  $("scene-subtitle").textContent = concentrations[page] + " mol/dm³ hydrochloric acid";
+  const messages = {
+    empty:"Prepare a fresh 50 cm³ portion of acid for this run.",
+    ready:"The syringe reads zero. Use a clean 3 cm strip of magnesium ribbon.",
+    running:"The graph and table update every 10 seconds on the stopclock.",
+    done:"The readings levelled off at " + readings.at(-1) + " cm³."
+  };
+  $("status").textContent = messages[stage];
+  const labels = {
+    empty:"Measure the acid and zero the syringe",
+    ready:"Add magnesium, fit bung and start",
+    running:"Reaction running…",
+    done:"Try 1.5 mol/dm³"
+  };
+  $("action").textContent = labels[stage];
+  $("action").disabled = stage === "running";
+  $("action").hidden = stage === "done" && (page === 1 || runs[1].stage === "done");
+  const current = stage === "empty" ? 0 : stage === "ready" ? 1 : stage === "running" ? 2 : 3;
+  [...$("steps").children].forEach((item,index)=>{
+    if (index === current) item.setAttribute("aria-current","step");
+    else item.removeAttribute("aria-current");
+  });
+  $("questions").hidden = runs.some(trial=>trial.stage !== "done");
+  const lastReading = readings.length - 1;
+  drawApparatus(Math.max(0,lastReading)*interval,readings.at(-1) ?? 0,stage);
+  renderReadings();
+}
+
+function runReaction(run) {
+  const dataset = curves[page];
+  const started = performance.now();
+  run.stage = "running";
+  run.readings.push(dataset[0]);
+  render();
+
+  function step(now) {
+    const time = Math.min(lastIndex*interval,Math.max(0,now-started)/runDuration*lastIndex*interval);
+    const index = Math.floor(time/interval);
+    if (index >= run.readings.length) {
+      run.readings.push(...dataset.slice(run.readings.length,index+1));
+      renderReadings();
+    }
+    if (index === lastIndex) {
+      frame = null;
+      run.stage = "done";
+      render();
+      return;
+    }
+    const fraction = (time-index*interval)/interval;
+    const increase = dataset[index+1]-dataset[index];
+    const volume = dataset[index]+fraction*increase;
+    const displayedVolume = motion.matches ? dataset[index] : volume;
+    drawApparatus(time,displayedVolume,"running",increase > 0);
+    frame = requestAnimationFrame(step);
+  }
+  frame = requestAnimationFrame(step);
+}
+
+function renderReadings() {
+  const readings = runs[page].readings;
+  $("last-reading").textContent = readings.length ?
+    "Last recorded: " + readings.at(-1) + " cm³ at " + (readings.length-1)*interval + " s" :
+    "No readings recorded yet";
+  const count = Math.max(...runs.map(run=>run.readings.length));
+  $("result-rows").innerHTML = Array.from({length:count},(_,i)=>
+    '<tr><th scope="row">'+i*interval+'</th><td>'+(runs[0].readings[i] ?? "—")+
+    '</td><td>'+(runs[1].readings[i] ?? "—")+'</td></tr>').join("");
+  drawGraph();
+}
+
+function drawGraph() {
+  const x = i => 79+i*43;
+  const y = v => 278-v*4.45;
+  const points = (readings,colour,dash) => {
+    if (!readings.length) return "";
+    const positions = readings.map((v,i)=>[x(i),y(v)]);
+    const line = positions.map(p=>p.join(",")).join(" ");
+    return '<polyline points="'+line+'" fill="none" stroke="'+colour+'" stroke-width="3.3" stroke-linejoin="round"'+
+      (dash?' stroke-dasharray="8 5"':'')+'/>' +
+      positions.map(([px,py])=>dash?
+        '<rect x="'+(px-2.5)+'" y="'+(py-2.5)+'" width="5" height="5" fill="'+colour+'"/>' :
+        '<circle cx="'+px+'" cy="'+py+'" r="3" fill="'+colour+'"/>').join("");
+  };
+  $("graph").innerHTML = `<svg viewBox="0 0 559 339" role="img" aria-label="Live graph of hydrogen volume against time. Exact values are in the recorded readings table.">
+    ${[0,10,20,30,40,50].map(v=>'<path d="M79 '+y(v)+'H509" stroke="#d8e2eb"/><text class="graph-text" x="65" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>').join("")}
+    ${Array.from({length:6},(_,i)=>'<text class="graph-text" x="'+x(i*2)+'" y="300" text-anchor="middle">'+i*20+'</text>').join("")}
+    <path d="M79 41V278H509" fill="none" stroke="#668092" stroke-width="1.7"/>
+    <text class="graph-text" x="294" y="324" text-anchor="middle">Time (s)</text>
+    <text class="graph-text" x="23" y="160" text-anchor="middle" transform="rotate(-90 23 160)">Hydrogen volume (cm³)</text>
+    ${points(runs[0].readings,"var(--dilute)",false)}
+    ${points(runs[1].readings,"var(--concentrated)",true)}
+  </svg>`;
+}
+
+$("action").addEventListener("click",()=>{
+  if (frame !== null) return;
+  const run = runs[page];
+  if (run.stage === "ready") {
+    runReaction(run);
+    return;
+  }
+  if (run.stage === "empty") run.stage = "ready";
+  else if (run.stage === "done" && page === 0) page = 1;
+  render();
+});
+
+tabs.forEach((tab,index)=>tab.addEventListener("click",()=>{
+  if (frame !== null || tab.disabled) return;
+  page = index;
+  render();
+}));
+
+$("lens-toggle").addEventListener("click",()=>{
+  lensOpen = !lensOpen;
+  $("lens-toggle").setAttribute("aria-expanded",lensOpen);
+  $("particle-view").hidden = !lensOpen;
+  const stage = runs[page].stage;
+  show("lens-target",lensOpen && stage !== "empty");
+  if (lensOpen) renderParticles(apparatusTime,stage);
+});
+
+$("reset").addEventListener("click",()=>{
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+  runs = concentrations.map(freshRun);
+  page = 0;
+  render();
+  $("action").focus();
+});
+render();
+</script>
+</body>
+</html>
