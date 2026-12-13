@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Testing water purity | ThompsonSci</title>
+<style>
+:root{
+  color-scheme:light;
+  --paper:#fff;
+  --surface:#f5f7fa;
+  --ink:#172333;
+  --muted:#516174;
+  --line:#e0e6ed;
+  --accent:#1759b8;
+  --accent-dark:#114793;
+  --accent-light:#edf4fc;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+.wrap{width:min(1180px,calc(100% - 64px));margin-inline:auto}
+header .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding-block:37px 24px}
+.eyebrow{margin:0 0 8px;color:var(--accent);font-size:.86rem;font-weight:650}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2.35rem,5vw,3.75rem);font-weight:720;line-height:1.04;letter-spacing:-.055em}
+h2{font-size:1.35rem;font-weight:680;line-height:1.22;letter-spacing:-.035em}
+button,summary{font:inherit;color:inherit;cursor:pointer}
+button{touch-action:manipulation}
+button:focus-visible,a:focus-visible,summary:focus-visible,.table-scroll:focus-visible{outline:3px solid #3077c9;outline-offset:3px}
+.reset{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 13px;white-space:nowrap;font-size:.85rem;font-weight:600}
+.reset:hover{background:var(--surface);border-color:#bfcad8}
+main{padding-bottom:30px}
+nav{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:5px;
+  padding:5px;
+  border-radius:13px;
+  background:var(--surface);
+}
+nav button{
+  min-height:44px;
+  border:1px solid transparent;
+  border-radius:9px;
+  background:transparent;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:6px 10px;
+  font-size:.85rem;
+  font-weight:620;
+  line-height:1.25;
+  text-align:left;
+}
+nav button:not(:disabled):hover{background:#e8eef6}
+nav button:disabled{color:#5e6d7e;cursor:default}
+nav span{font-size:.78rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+nav [aria-current="step"],nav [aria-current="step"]:not(:disabled):hover{background:var(--paper);border-color:#d8e4f2;color:var(--accent-dark)}
+nav [aria-current="step"] span{color:var(--accent-dark)}
+.sample-strip{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:13px 0 18px}
+.samples{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.samples strong{margin-right:6px;color:var(--muted);font-size:.82rem;font-weight:650}
+.samples button{background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:6px 11px;min-height:34px;font-size:.84rem;font-weight:600}
+.samples button:hover{background:var(--surface)}
+.samples [aria-pressed="true"],.samples [aria-pressed="true"]:hover{background:var(--accent-light);color:var(--accent-dark);border-color:#ccdef4}
+.samples button:disabled{display:none}
+.samples button span:not(:empty){margin-inline-start:5px}
+.sample-hint{color:var(--muted);font-size:.84rem}
+.workspace{display:grid;grid-template-columns:minmax(0,1.92fr) minmax(278px,1fr);gap:clamp(21px,3.15vw,40px);align-items:start}
+.visual{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.panel-head{padding:20px 23px 3px}
+.panel-head p,.muted{color:var(--muted);font-size:.9rem}
+.panel-head p{margin-top:4px}
+.scene svg{display:block;width:100%;height:auto}
+.info{padding:12px 0 1px}
+.interaction{padding:3px 0 20px}
+.status{font-size:.96rem}
+.actions,.ph-options{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.actions:not(:has(button:not([hidden]))){display:none}
+.actions,.ph-options{margin-top:12px}
+.primary,.ph-choice{min-height:42px;border-radius:9px;padding:8px 13px;font-weight:650;font-size:.9rem}
+.primary{border:1px solid var(--accent);background:var(--accent);color:white;text-align:left}
+.primary:hover:not(:disabled){background:var(--accent-dark);border-color:var(--accent-dark)}
+.primary:disabled{cursor:default;background:var(--surface);border-color:var(--line);color:var(--muted)}
+.ph-choice{display:flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);padding-inline:9px}
+.ph-choice:hover{background:var(--accent-light);border-color:#b6cde8}
+.swatch{width:14px;height:14px;border-radius:4px;border:1px solid #17354b4d}
+.method{border-top:1px solid var(--line);padding-top:17px}
+.method h2{font-size:1.12rem}
+ol{margin:8px 0 0;padding:0;list-style:none;counter-reset:method}
+li{position:relative;padding:6px 5px 7px 27px;counter-increment:method;color:var(--muted);font-size:.86rem}
+li::before{content:counter(method);position:absolute;left:5px;top:6px;color:var(--muted);font-size:.78rem;font-weight:650}
+li[aria-current="step"]{color:var(--ink);background:var(--accent-light);border-radius:7px;font-weight:620}
+li[aria-current="step"]::before{color:var(--accent-dark)}
+.readings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:17px 0 0;padding:10px 0;border-block:1px solid var(--line)}
+dt{font-size:.74rem;color:var(--muted)}
+dd{font-size:.94rem;font-weight:710;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.note{margin-top:14px;font-size:.86rem}
+.model-note{margin-top:8px;color:var(--muted);font-size:.76rem}
+.results{padding:20px 0;border-top:1px solid var(--line)}
+.results h2{font-size:1.55rem;margin-bottom:4px}
+.table-scroll{overflow:auto;margin:18px 0;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:11px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{background:var(--surface);color:var(--muted);font-weight:630}
+tbody tr:last-child>*{border-bottom:0}
+tbody th{font-weight:680}
+table :is(th,td):nth-last-child(-n+2){background:#f0f5fc;color:#224c80;font-weight:690}
+.question{border-bottom:1px solid var(--line);padding:10px 0;font-size:.9rem}
+summary{font-weight:650}
+.question p{margin:6px 0 0;color:var(--muted);max-width:72ch}
+footer{margin-top:24px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:.77rem}
+footer p+p{margin-top:4px}
+footer a{color:var(--accent-dark);text-underline-offset:2px}
+[hidden]{display:none!important}
+.svg-label{font-size:16px;font-weight:700;fill:#223e56}
+.svg-small{font-size:13px;font-weight:650;fill:#395368}
+.svg-readout{font:700 29px ui-monospace,Consolas,monospace;fill:#173e40}
+.glass{stroke:#4e7d91;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.guide{fill:none;stroke:#648996;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+@media(max-width:780px){
+  .wrap{width:calc(100% - 40px)}
+  header .wrap{padding-block:26px 18px}
+  nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .workspace{grid-template-columns:1fr;gap:15px}
+  .panel-head{padding:16px 18px 3px}
+}
+@media(max-width:480px){
+  .wrap{width:calc(100% - 28px)}
+  header .wrap{flex-wrap:wrap;align-items:flex-start;gap:10px}
+  h1{font-size:clamp(1.85rem,8.6vw,2.55rem)}
+  nav{gap:3px}
+  nav button{font-size:.77rem;padding-inline:6px;gap:5px}
+  nav span{font-size:.68rem}
+  .sample-strip{gap:5px 12px;padding-block:11px 13px}
+  .sample-hint{font-size:.77rem}
+  .panel-head{padding:12px 13px 0}
+  h2{font-size:1.16rem}
+  .panel-head p{font-size:.8rem}
+  .visual{border-radius:13px}
+}
+
+.svg-ion{transform-box:fill-box;transform-origin:center;animation:drift 1.9s ease-in-out infinite alternate}
+.bubble{animation:float 1.25s linear infinite}
+.steam{fill:none;stroke:#79acbc;stroke-width:2;stroke-linecap:round;stroke-dasharray:4 7;animation:vapour 1.2s linear infinite}
+.flame{transform-origin:270px 327px;animation:flicker .83s ease-in-out infinite alternate}
+.vapour-flow{animation:vapour-flow 1.4s linear infinite}
+.condensate{animation:condense 1.25s linear infinite}
+@keyframes vapour-flow{to{stroke-dashoffset:-36}}
+@keyframes condense{0%{transform:translateY(0);opacity:0}22%{opacity:1}90%{opacity:1}100%{transform:translateY(22px);opacity:0}}
+.drop{animation:fall .62s ease-in 1 both}
+@keyframes drift{to{transform:translate(4px,-3px)}}
+@keyframes float{from{transform:translateY(8px);opacity:0}45%{opacity:.85}to{transform:translateY(-13px);opacity:.15}}
+@keyframes vapour{to{stroke-dashoffset:-22}}
+@keyframes flicker{to{transform:scaleX(.94) scaleY(.96)}}
+@keyframes fall{from{transform:translateY(-24px);opacity:0}35%{opacity:1}to{transform:translateY(68px);opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div><p class="eyebrow">AQA GCSE Chemistry · Required practical</p><h1>Testing water purity</h1></div>
+    <button class="reset" id="reset">Start again</button>
+  </div>
+</header>
+<main class="wrap">
+  <nav aria-label="Practical stages">
+    <button data-page="ph" aria-current="step"><span aria-hidden="true">1</span>Test pH</button>
+    <button data-page="solids"><span aria-hidden="true">2</span>Dissolved solids</button>
+    <button data-page="distill"><span aria-hidden="true">3</span>Distil the water</button>
+    <button data-page="retest"><span aria-hidden="true">4</span>Re-test distillate</button>
+    <button data-page="results"><span aria-hidden="true">5</span>Results</button>
+  </nav>
+  <div class="sample-strip">
+    <div class="samples" id="samples" aria-label="Water samples" role="group"><strong>Sample</strong></div>
+    <p class="sample-hint" id="sample-hint">More samples unlock after the seawater run.</p>
+  </div>
+  <div class="workspace" id="lab">
+    <section class="visual" aria-labelledby="scene-title">
+      <div class="panel-head"><h2 id="scene-title"></h2><p id="scene-subtitle"></p></div>
+      <div id="scene" class="scene"></div>
+    </section>
+    <aside class="info">
+      <section class="interaction" aria-label="Practical controls">
+        <p class="status" id="status" role="status"></p>
+        <div class="actions">
+          <button id="action" class="primary"></button>
+          <button id="next" class="primary" hidden></button>
+        </div>
+        <div class="ph-options" id="ph-options" role="group" aria-label="Universal indicator chart" hidden></div>
+      </section>
+      <section class="method" aria-labelledby="method-title">
+        <h2 id="method-title">Method</h2>
+        <ol id="method"></ol>
+        <dl class="readings" id="readings" hidden>
+          <div><dt>Empty glass</dt><dd id="before">—</dd></div>
+          <div><dt>Glass + residue</dt><dd id="after">—</dd></div>
+          <div><dt>Residue</dt><dd id="residue">—</dd></div>
+        </dl>
+        <p class="note" id="note"></p>
+        <p class="model-note" id="model-note" hidden>Particle sizes and numbers are exaggerated in this model.</p>
+      </section>
+    </aside>
+  </div>
+  <section class="results" id="results" hidden aria-labelledby="results-title">
+    <h2 id="results-title" tabindex="-1">Compare your results</h2>
+    <p class="muted" id="result-status"></p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Water test results">
+      <table>
+        <thead><tr><th scope="col">Sample</th><th scope="col">pH</th><th scope="col">Fresh sample</th><th scope="col">Empty glass</th><th scope="col">Glass + residue</th><th scope="col">Original residue</th><th scope="col">Distillate residue</th></tr></thead>
+        <tbody id="result-rows"></tbody>
+      </table>
+    </div>
+    <details class="question"><summary>Why can this seawater sample turn universal indicator green?</summary><p>Dissolved sodium chloride can be present in a neutral solution. Universal indicator measures pH. Evaporation reveals the salt as a solid residue.</p></details>
+    <details class="question"><summary>What does a reading of 0.000 g of residue tell you?</summary><p>There was no residue detectable on this balance. A tiny amount of dissolved solid could still be present. Rainwater in this model gives a pH below 7 even though its dry residue is below the balance’s resolution.</p></details>
+    <details class="question"><summary>Where did the dissolved salt go during distillation?</summary><p>Water boils in the flask and the vapour cools and condenses in the receiving tube. The salt remains in the flask, so the distillate gives no detectable dry residue in this model.</p></details>
+  </section>
+  <footer>
+    <p>The samples and readings are illustrative. Seawater is modelled as a sodium chloride solution. Real seawater is typically slightly alkaline. The model collects 5 cm³ of distillate for a 4 cm³ re-test.</p>
+    <p>Method references · <a href="https://filestore.aqa.org.uk/resources/chemistry/AQA-8462-PRACTICALS-HB.PDF#page=25">AQA practical handbook</a> · <a href="https://static1.squarespace.com/static/5b9242f05b409b0426915646/t/65e85e865cdf725eb6977924/1709727367094/6.-Water-purification.pdf">Watch glass and distillate re-test method</a></p>
+  </footer>
+</main>
+<script>
+"use strict";
+
+const samples = [
+  {id:"salt", name:"Seawater", ph:7, residue:140},
+  {id:"tap", name:"Tap water", ph:7, residue:2},
+  {id:"rain", name:"Rainwater", ph:6, residue:0},
+  {id:"distilled", name:"Distilled water", ph:7, residue:0}
+];
+const chart = [
+  {ph:5, colour:"#e8ae28", name:"Yellow-orange"},
+  {ph:6, colour:"#acc83c", name:"Yellow-green"},
+  {ph:7, colour:"#32a568", name:"Green"},
+  {ph:8, colour:"#319ba6", name:"Blue-green"},
+  {ph:9, colour:"#337abc", name:"Blue"}
+];
+const emptyMass = 18362;
+const dash = "—";
+const bathStages = ["empty","weighed","loaded","heating","dry","cooled","finished"];
+const phMethod = [
+  "Put a small sample of water into a test tube.",
+  "Add a few drops of universal indicator.",
+  "Match the colour to the chart and record the pH."
+];
+const solidsMethod = [
+  "Weigh a clean, dry, empty watch glass.",
+  "Measure 4 cm³ of fresh sample into the watch glass. Place it over a beaker of tap water on a tripod and gauze.",
+  "Heat the water bath with a Bunsen burner until the sample in the watch glass evaporates. Turn off the burner before the bath boils dry.",
+  "Use tongs to remove the watch glass. Let it cool, then dry its underside.",
+  "Reweigh the watch glass. Subtract its empty mass to find the mass of dry residue."
+];
+
+const distillMethod = [
+  "Put 40 cm³ of fresh original sample into the conical flask. Set up the delivery tube and clamp the open receiving tube in an ice-water bath.",
+  "Heat the sample with the Bunsen burner until it boils.",
+  "Reduce the heat so the water boils gently. Water vapour travels through the delivery tube and condenses in the cooled receiver.",
+  "Collect 5 cm³ of distillate, then turn off the burner. Let the apparatus cool before taking the receiver out."
+];
+const nextPage = {ph:"solids",solids:"distill",distill:"retest",retest:"results"};
+
+const $ = id => document.getElementById(id);
+const newBath = () => ({bath:"empty",progress:0});
+const newRuns = () => Object.fromEntries(samples.map(({id}) => [id, {
+  phStage:0, phMessage:"", original:newBath(), retest:newBath(), distill:{stage:0,progress:0}
+}]));
+let runs = newRuns();
+let page = "ph";
+let selected = 0;
+let frame;
+const sample = () => samples[selected];
+const run = () => runs[sample().id];
+const bathTest = () => page === "retest" ? run().retest : run().original;
+const sampleResidue = () => page === "retest" ? 0 : sample().residue;
+const bathSample = () => page === "retest" ? "distillate" : sample().name.toLowerCase();
+const isComplete = record => record.retest.bath === "finished";
+const seawaterComplete = () => isComplete(runs.salt);
+const isBathPage = () => page === "solids" || page === "retest";
+const mass = milligrams => (milligrams / 1000).toFixed(3) + " g";
+const prefersLessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+$("samples").insertAdjacentHTML("beforeend", samples.map(({id,name}, index) =>
+  '<button type="button" data-sample="' + index + '" id="sample-' + id + '">' + name + '<span aria-hidden="true"></span></button>'
+).join(""));
+$("ph-options").innerHTML = chart.map(({colour,ph,name}) =>
+  '<button type="button" class="ph-choice" data-ph="' + ph + '" aria-label="pH ' + ph + ', ' + name.toLowerCase() +
+  '"><span class="swatch" style="background:' + colour + '"></span>' + ph + '</button>'
+).join("");
+
+function svg(label, markup) {
+  return '<svg viewBox="0 0 650 410" role="img" aria-label="' + label + '" xmlns="http://www.w3.org/2000/svg">' +
+    '<defs>' +
+      '<linearGradient id="glass" x2="1" y2=".25"><stop stop-color="#e2f3fa" stop-opacity=".84"/><stop offset=".4" stop-color="#fff" stop-opacity=".56"/><stop offset="1" stop-color="#d5eaf4" stop-opacity=".74"/></linearGradient>' +
+      '<linearGradient id="metal" x2="1" y2="0"><stop stop-color="#517180"/><stop offset=".45" stop-color="#d9e5ea"/><stop offset="1" stop-color="#7895a2"/></linearGradient>' +
+      '<linearGradient id="water" x2="0" y2="1"><stop stop-color="#a9dfed" stop-opacity=".67"/><stop offset="1" stop-color="#77c5db" stop-opacity=".63"/></linearGradient>' +
+      '<linearGradient id="flame" x2="0" y2="1"><stop stop-color="#a1e3fa"/><stop offset="1" stop-color="#378bc9"/></linearGradient>' +
+    '</defs>' + markup + '</svg>';
+}
+function label(name, x, y, line) {
+  return '<path class="guide" d="' + line + '"/><text class="svg-label" x="' + x + '" y="' + y + '">' + name + '</text>';
+}
+function bench() {
+  return '<path d="M54 384H604" stroke="#cbdee7" stroke-width="2" stroke-linecap="round"/>';
+}
+
+function indicatorScene() {
+  const stage = run().phStage;
+  const reading = chart.find(item => item.ph === sample().ph);
+  const fill = stage >= 2 ? reading.colour : "#a6deef";
+  const liquid = stage === 0 ? "" :
+    '<path d="M248 226Q276 234 304 226V268Q304 293 276 294Q248 293 248 268Z" fill="' + fill + '" fill-opacity=".78"/>' +
+    '<ellipse cx="276" cy="226" rx="28" ry="4.5" fill="' + fill + '" stroke="#426c77" stroke-opacity=".22"/>';
+  const dropper = stage === 0 ? "" :
+    '<g transform="translate(350 64) rotate(31)"><rect width="27" height="50" rx="13.5" fill="#30516a"/>' +
+    '<path d="M7 43H20L18 83L15 92H12L9 83Z" fill="#e3f0f4" stroke="#527c90" stroke-width="2"/></g>';
+  return svg("Test tube with " + (stage === 0 ? "no sample yet" : stage === 1 ? "a clear water sample" : "a " + reading.name.toLowerCase() + " sample"),
+    bench() +
+    '<path d="M192 333V287H360V333" fill="none" stroke="#82a5b5" stroke-width="8"/>' +
+    '<rect x="175" y="331" width="203" height="17" rx="5" fill="#abc2ce" stroke="#597e91" stroke-width="2"/>' +
+    '<path class="glass" d="M245 131V269C245 307 307 307 307 269V131" fill="url(#glass)"/>' + liquid +
+    '<ellipse class="glass" cx="276" cy="131" rx="31" ry="6" fill="#eff8fc"/>' +
+    '<path d="M253 151V207" stroke="#fff" stroke-width="3" opacity=".83" stroke-linecap="round"/>' + dropper +
+    (stage === 2 ? '<path class="drop" d="M302 145Q290 158 298 163Q309 166 307 157Z" fill="' + fill + '"/>' : "") +
+    label("Test tube", 408, 177, "M306 170H394") +
+    (stage === 0 ? "" : label(stage === 1 ? sample().name : reading.name, 408, 241, "M304 235H394"))
+  );
+}
+
+function dish({x,y,scale=1,progress=0,liquid=false,crystals=0}) {
+  const curve = "M-100 0C-95 22-62 38 0 39C62 38 95 22 100 0";
+  const level = 20 + 19 * progress;
+  const pool = liquid ?
+    '<clipPath id="watch-glass-clip"><path d="' + curve + 'Z"/></clipPath>' +
+    '<g clip-path="url(#watch-glass-clip)"><rect id="sample-liquid" x="-100" y="' + level +
+    '" width="200" height="40" fill="#82cfe6" fill-opacity=".57"/>' +
+    '<path id="sample-surface" d="M-100 ' + level + 'H100" stroke="#5899ac" stroke-opacity=".65" stroke-width="1.4"/></g>' : "";
+  const opacity = liquid ? Math.min(1,Math.max(0,(progress-.81)/.19)) : 1;
+  const grit = crystals > 0 ? '<g id="deposit" opacity="' + opacity + '">' + crystalDeposit(crystals) + '</g>' : "";
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + scale + ')">' +
+    '<path d="M-100 0C-95 22-62 38 0 39C62 38 95 22 100 0C92 21 61 43 0 44C-61 43-92 21-100 0Z" fill="#b4d5e4"/>' +
+    '<path d="' + curve + 'Z" fill="#e3f3fa" fill-opacity=".68"/>' +
+    pool + grit +
+    '<path class="glass" d="M-100 0C-95 22-62 38 0 39C62 38 95 22 100 0" fill="none"/>' +
+    '<path d="M-94 14C-61 46 61 46 94 14" fill="none" stroke="#fff" stroke-opacity=".57" stroke-width="1.3"/>' +
+    '</g>';
+}
+
+function crystalDeposit(amount) {
+  if (amount < 10) {
+    return '<path d="M-13 35l3-3 4 2-1 3h-5zm18 0 3-2 3 3-4 1z" fill="#f9fbf6" stroke="#8dabad" stroke-width="1"/>';
+  }
+  const grains = [
+    [-52,27,7],[-44,30,8],[-35,26,10],[-29,31,9],[-22,23,11],[-14,31,10],[-8,20,12],[-2,30,10],
+    [7,22,13],[15,31,9],[22,24,10],[30,30,8],[35,24,9],[43,29,8],[51,27,6],[-29,19,6],[27,18,6]
+  ];
+  return '<path d="M-54 28Q-32 21-19 23Q0 13 17 23Q37 20 55 28Q0 49-54 28Z" fill="#e8f2f8" stroke="#627e92" stroke-width="1.4"/>' +
+    grains.map(([x,y,size], i) => '<rect x="' + x + '" y="' + (y-size/2) + '" width="' + size +
+      '" height="' + size + '" rx=".5" transform="rotate(' + ((i*19)%49-24) + ' ' + x + ' ' + y +
+      ')" fill="' + (i%3 === 0 ? "#dceaf1" : "#fff") + '" stroke="#5c7589" stroke-width="1.05"/>').join("");
+}
+
+function balanceScene() {
+  const stage = bathTest().bath;
+  const finished = stage === "finished";
+  const onBalance = ["empty","weighed","finished"].includes(stage);
+  const readout = stage === "weighed" ? mass(emptyMass) : finished ? mass(emptyMass + sampleResidue()) : "—";
+  const deposit = ["cooled","finished"].includes(stage) ? sampleResidue() : 0;
+  const dishX = onBalance ? 317 : 111;
+  const dishY = onBalance ? 178 : 304;
+  const residueLabel = deposit > 0 ? (sample().id === "salt" ? "White salt crystals" : "Trace of mineral residue") : "No visible residue";
+  const residueGuide = "M337 209L410 178H422";
+  return svg(onBalance ? "Watch glass on a digital balance. Display " + readout : "Cooled watch glass beside the balance",
+    bench() +
+    (onBalance ? '' : '<path d="M53 334H164L175 354H42Z" fill="#e0ebee" stroke="#b1c7cf" stroke-width="2"/>') +
+    '<rect x="235" y="224" width="164" height="15" rx="5" fill="url(#metal)" stroke="#59798b" stroke-width="2"/>' +
+    '<path d="M239 239H396L447 302V351Q447 365 432 365H201Q186 365 186 351V302Z" fill="#e4edf3" stroke="#456c82" stroke-width="2.5"/>' +
+    '<path d="M186 306H447M207 347H426" stroke="#afc4d1" stroke-width="2"/>' +
+    '<rect x="243" y="264" width="147" height="40" rx="6" fill="#cce5dc" stroke="#70928b" stroke-width="2"/>' +
+    '<text class="svg-readout" x="316.5" y="293" text-anchor="middle">' + readout + '</text>' +
+    '<circle cx="313" cy="326" r="6" fill="#8dabaa"/>' +
+    dish({x:dishX,y:dishY,scale:onBalance?1:.66,crystals:deposit}) +
+    (["cooled","finished"].includes(stage) ?
+      (finished ? label(residueLabel, 430, 181, residueGuide) :
+        '<path class="guide" d="M115 329L103 274H68"/><text class="svg-label" x="37" y="258">' + residueLabel + '</text>') :
+      label("Watch glass", 466, 175, "M413 189L443 169H452")) +
+    label("Digital balance", 468, 247, "M398 233L446 241H456"));
+}
+
+function burner(on, gentle=false) {
+  const flame = on ? '<g class="flame"><path d="M259 329C247 313 253 298 263 284Q270 274 272 265C282 291 293 313 281 329Z" fill="url(#flame)" stroke="#4285bf" stroke-width="1.4"/>' +
+    '<path d="M265 328C262 318 266 305 272 294C278 308 281 320 275 328Z" fill="#d7f3ff" stroke="#78bce8" stroke-width="1"/></g>' : "";
+  return '<path d="M279 366C322 366 331 378 371 374L393 371" fill="none" stroke="#526673" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M252 372Q270 366 288 372L307 377V385H233V377Z" fill="#7b8f9a" stroke="#496978" stroke-width="2"/>' +
+    '<rect x="261" y="327" width="18" height="46" rx="2" fill="url(#metal)" stroke="#476979" stroke-width="2"/>' +
+    '<rect x="258" y="353" width="24" height="14" rx="3" fill="#88a3b1" stroke="#456878" stroke-width="2"/>' +
+    '<circle cx="268" cy="360" r="3" fill="#456878"/><ellipse cx="270" cy="328" rx="9" ry="2.8" fill="#4c6b80"/>' + (gentle ? '<g transform="translate(0 82) scale(1 .75)">' + flame + '</g>' : flame);
+}
+
+function molecularInset(progress, dry) {
+  const colours = ["#597594","#1c8277"];
+  const crystalIons = Array.from({length:12}, (_, i) => {
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    return [34 + col*34, 35 + row*31, (col + row)%2];
+  });
+  const solutionIons = [[30,40,0],[67,34,1],[106,43,0],[136,37,1],[53,65,0],[95,57,1],[137,69,0],[30,93,1],[68,95,0],[104,91,1],[143,97,0],[75,63,1]];
+  const solutionOpacity = Math.min(1, 1.37*(1-progress));
+  const solidOpacity = dry ? 1 : Math.max(0,(progress-.35)/.65);
+  const ions = (positions, solid) => positions.map(([x,y,kind], index) => {
+    const color = colours[kind];
+    const shift = solid ? "" : ' class="svg-ion" style="animation-delay:-' + index*.14 + 's"';
+    return '<g' + shift + '><circle cx="' + x + '" cy="' + y + '" r="12" fill="' + (solid ? color : "#fff") +
+      '" fill-opacity="' + (solid ? 1 : .54) + '" stroke="' + color + '" stroke-width="1.4"/>' +
+      '<text x="' + x + '" y="' + (y+3.4) + '" text-anchor="middle" font-size="9" font-weight="750" fill="' +
+      (solid ? "#fff" : color) + '">' + (kind ? "Cl⁻" : "Na⁺") + '</text></g>';
+  }).join("");
+  return '<g transform="translate(441 215)">' +
+    '<rect width="175" height="126" rx="12" fill="#fff" stroke="#d4e4eb"/>' +
+    '<text class="svg-small" x="13" y="19">Sodium chloride model</text>' +
+    '<g id="ion-solution" opacity="' + solutionOpacity + '"><rect x="10" y="26" width="155" height="87" rx="8" fill="#d7eef5"/>' + ions(solutionIons,false) + '</g>' +
+    '<g id="ion-solid" opacity="' + solidOpacity + '">' + ions(crystalIons,true) + '</g></g>';
+}
+
+function bathScene() {
+  const record = bathTest();
+  const hot = record.bath === "heating";
+  const dry = record.bath === "dry";
+  const progress = record.progress;
+  const bubbles = [[205,211],[237,231],[270,196],[314,224],[337,184],[225,188],[289,216],[320,195],[252,202],[281,233]];
+  const bubbleMarkup = hot ? bubbles.map(([x,y],i) =>
+    '<circle class="bubble" cx="' + x + '" cy="' + y + '" r="' + (2+i%4) +
+    '" fill="#e8f8fc" fill-opacity=".63" stroke="#65aabc" style="animation-delay:-' + i*.19 + 's"/>').join("") : "";
+  const crystals = sampleResidue();
+  const bowlContent = dry ?
+    (sampleResidue() ? (sample().id === "salt" ? "White salt crystals" : "Trace of mineral residue") : "No visible residue") :
+    "4 cm³ " + bathSample();
+  return svg("A shallow watch glass over a tap-water bath. A beaker sits on gauze and a tripod above a Bunsen burner. " + bowlContent + ".",
+    bench() +
+    '<path d="M123 368H398L422 389H100Z" fill="#dce8ec" stroke="#a9c1cb" stroke-width="2"/>' +
+    '<path d="M149 254L116 380M378 254L407 380" stroke="#557181" stroke-width="7" stroke-linecap="round"/>' +
+    '<path d="M268 253L282 371" stroke="#a3b5c0" stroke-width="5" stroke-linecap="round"/>' +
+    burner(hot) +
+    '<path d="M145 244H385L398 254H135Z" fill="#a8b8bf" stroke="#526f7e" stroke-width="2"/>' +
+    '<path d="M151 250H384M169 245L161 253M190 245L182 253M211 245L203 253M232 245L224 253M253 245L245 253M274 245L266 253M295 245L287 253M316 245L308 253M337 245L329 253M358 245L350 253M379 245L371 253" stroke="#708a97" stroke-width="1.1"/>' +
+    '<path class="glass" d="M187 90V225Q187 244 201 244H340Q354 244 354 227V94L365 86H354" fill="url(#glass)"/>' +
+    '<path d="M189 170Q270 165 352 170V226Q352 241 340 241H201Q189 241 189 225Z" fill="url(#water)"/>' +
+    '<path d="M189 170Q270 175 352 170" stroke="#6bafc3" stroke-width="1.8" fill="none"/>' +
+    '<path d="M199 123V223" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/>' +
+    '<path d="M337 130H348M342 147H348M337 164H348M342 181H348M337 198H348M342 215H348" fill="none" stroke="#537e90" stroke-width="1.4"/>' +
+    '<g class="bath-motion" visibility="' + (progress > .08 ? 'visible' : 'hidden') + '">' + bubbleMarkup + '</g>' +
+    '<path d="M181 89Q265 80 354 89" stroke="#80a4b6" stroke-width="1.8" fill="none"/>' +
+    dish({x:270,y:68,progress,liquid:!dry,crystals}) +
+    (hot ? '<path class="steam bath-motion" visibility="' + (progress > .08 ? 'visible' : 'hidden') + '" d="M244 83Q236 69 246 54T249 26M271 86Q262 67 273 50T274 19M297 84Q291 70 302 53T304 28"/>' : "") +
+    label("Watch glass", 443, 66, "M369 74L417 61H432") +
+    label(bowlContent, 443, 117, "M315 96L414 112H432") +
+    label("Beaker of tap water", 443, 165, "M354 145L410 160H432") +
+    '<text class="svg-small" x="443" y="185">' + (hot ? "Heating the water bath" : "Water bath") + '</text>' +
+    '<path class="guide" d="M137 249L114 233H39M133 296H72"/><text class="svg-small" x="39" y="226">Gauze</text><text class="svg-small" x="30" y="291">Tripod</text>' +
+    label("Bunsen burner", 441, 366, "M280 344L411 360H430") +
+    (page === "solids" && sample().id === "salt" ? molecularInset(progress,dry) : ""));
+}
+
+function distillationScene() {
+  const {stage,progress} = run().distill;
+  const hot = stage >= 2 && stage <= 5;
+  const boiling = stage >= 3 && stage <= 5;
+  const collecting = stage >= 4 && stage <= 5;
+  const amount = stage >= 5 ? 1 : stage === 4 ? collectionFraction(progress) : 0;
+  const filled = stage >= 1;
+  const intake = "M165 136V65Q165 47 184 50L413 87Q429 90 429 107V274";
+  const flask = "M149 126V154Q149 166 142 179L117 229Q107 250 129 250H202Q224 250 214 229L189 179Q182 164 182 154V126";
+  const receiver = "M410 179V348Q410 369 429 369Q448 369 448 348V179";
+  const bath = "M381 286V351Q381 373 396 373H469Q483 373 483 351V289L492 284H480";
+  const ice = [[390,308,-21],[465,307,24],[393,343,27],[467,344,11],[400,356,-19],[457,357,-22]];
+  const liquidLevel = 218+9*amount;
+  const distillateLevel = 364-33*amount;
+  const initialSample = filled ? sample().name : "Conical flask";
+  return svg("Simple distillation. A conical flask sits on a tripod above a Bunsen burner. A delivery tube leads into an open receiving tube in an ice-water bath. " +
+    (stage >= 5 ? "Five cubic centimetres of distillate collected." : ""),
+    '<defs><clipPath id="flask-clip"><path d="' + flask + 'Z"/></clipPath>' +
+    '<clipPath id="receiver-clip"><path d="' + receiver + 'Z"/></clipPath>' +
+    '<clipPath id="ice-bath-clip"><path d="' + bath + 'Z"/></clipPath></defs>' +
+    bench() +
+    '<path d="M74 370H263L281 388H55ZM365 374H491L504 387H350Z" fill="#dfe9ed" stroke="#adc3cd" stroke-width="1.8"/>' +
+    '<path d="M109 253L82 380M218 253L253 380M166 253L169 373" fill="none" stroke="#617f8d" stroke-width="5.5" stroke-linecap="round"/>' +
+    '<g transform="translate(-105 0)">' + burner(hot,collecting) + '</g>' +
+    '<path d="M103 250H226L235 257H94Z" fill="#a8b8bf" stroke="#557887" stroke-width="1.8"/>' +
+    '<path d="M103 254H226M118 251L113 256M139 251L134 256M160 251L155 256M181 251L176 256M202 251L197 256" fill="none" stroke="#71909e" stroke-width="1"/>' +
+    '<path class="glass" d="' + flask + '" fill="url(#glass)"/>' +
+    (filled ?
+      '<g clip-path="url(#flask-clip)"><rect id="flask-liquid" x="103" y="' + liquidLevel +
+      '" width="125" height="44" fill="url(#water)"/><path id="flask-surface" d="M112 ' + liquidLevel + 'H222" stroke="#6bb0c4" stroke-width="1.6"/>' +
+      (hot ? '<g id="boil-bubbles" visibility="' + (boiling || progress > .65 ? 'visible' : 'hidden') + '">' +
+        [[140,235],[155,238],[169,231],[192,239],[204,233]].map(([x,y],i) =>
+          '<circle class="bubble" cx="' + x + '" cy="' + y + '" r="' + (2.5+i%3) +
+          '" fill="#eafaff" stroke="#72b4c7" style="animation-delay:-' + i*.23 + 's"/>').join("") + '</g>' : '') + '</g>' : '') +
+    '<path d="M146 111H185L181 136H150Z" fill="#87939a" stroke="#587582" stroke-width="1.8"/>' +
+    '<path d="M515 150V379M453 198H521" stroke="#64818f" stroke-width="6" stroke-linecap="round"/>' +
+    '<rect x="490" y="377" width="55" height="8" rx="2" fill="#809aa6" stroke="#4b6879" stroke-width="1.6"/>' +
+    '<path d="M406 193H453V204H405" fill="none" stroke="#566f7b" stroke-width="3"/>' +
+    '<rect x="402" y="188" width="9" height="21" rx="3" fill="#718d9a" stroke="#4d6977"/>' +
+    '<rect x="448" y="188" width="9" height="21" rx="3" fill="#718d9a" stroke="#4d6977"/>' +
+    '<path class="glass" d="' + bath + '" fill="url(#glass)"/>' +
+    '<g clip-path="url(#ice-bath-clip)"><rect x="381" y="312" width="105" height="61" fill="#a9dce9" fill-opacity=".74"/>' +
+    '<path d="M381 312H485" stroke="#74b2c6" stroke-width="1.6"/>' + ice.map(([x,y,angle]) =>
+      '<rect x="' + x + '" y="' + y + '" width="12" height="10" rx="2" transform="rotate(' + angle + ' ' + x + ' ' + y +
+      ')" fill="#e8f8ff" stroke="#82b6c9" stroke-width="1.15"/>').join("") + '</g>' +
+    '<path class="glass" d="' + receiver + '" fill="#edf9fd"/>' +
+    '<ellipse class="glass" cx="429" cy="179" rx="19" ry="4.7" fill="#f2faff"/>' +
+    '<g id="distillate-pool" clip-path="url(#receiver-clip)" visibility="' + (amount > 0 ? 'visible' : 'hidden') + '">' +
+    '<rect id="distillate-liquid" x="410" y="' + distillateLevel + '" width="38" height="40" fill="#70bdda" fill-opacity=".83"/>' +
+    '<path id="distillate-surface" d="M410 ' + distillateLevel + 'H448" stroke="#4b97b4" stroke-width="1.6"/></g>' +
+    '<path d="' + intake + '" fill="none" stroke="#557e92" stroke-width="8" stroke-linecap="round"/>' +
+    '<path d="' + intake + '" fill="none" stroke="#ecf7fc" stroke-width="4.7" stroke-linecap="round"/>' +
+    (boiling ? '<path class="vapour-flow" d="' + intake + '" fill="none" stroke="#599fb4" stroke-width="3.4" stroke-dasharray="8 10"/>' : '') +
+    (collecting ? '<g id="condensate-drops" visibility="' + (amount > 0 ? 'visible' : 'hidden') + '">' +
+      '<path class="condensate" d="M429 277Q421 286 425 290Q429 294 433 290Q437 287 429 277Z" fill="#469fc0"/>' +
+      '<path class="condensate" style="animation-delay:-.65s" d="M429 299Q423 307 426 310Q429 312 432 310Q435 307 429 299Z" fill="#469fc0"/></g>' : '') +
+    label("Delivery tube",286,45,"M282 66L287 52") +
+    label(initialSample,24,197,filled ? "M95 205L130 226" : "M105 202L132 206") +
+    label("Clamp",548,174,"M455 193L539 169") +
+    '<text class="svg-small" x="385" y="226" text-anchor="end">Open receiving tube</text><path class="guide" d="M410 219L392 221"/>' +
+    label("Ice and water",522,309,"M479 324L508 304H514") +
+    (stage >= 4 ?
+      '<path class="guide" d="M444 346L495 356H514"/><text class="svg-small" x="521" y="347">Distillate collected</text>' +
+      '<text id="volume-collected" class="svg-label" x="521" y="371">' + (5*amount).toFixed(1) + ' cm³</text>' : '') +
+    (boiling ? '<text class="svg-small" x="233" y="108">Water vapour</text><path class="guide" d="M318 100L323 75"/>' : ''));
+}
+
+function collectionFraction(progress) {
+  return Math.max(0,(progress-.13)/.87);
+}
+
+function updateDistillation(record, progress) {
+  if (record.stage === 2) {
+    $("boil-bubbles").setAttribute("visibility",progress > .65 ? "visible" : "hidden");
+    return;
+  }
+  const fraction = collectionFraction(progress);
+  const flaskLevel = 218+9*fraction;
+  const collectedLevel = 364-33*fraction;
+  $("flask-liquid").setAttribute("y",flaskLevel);
+  $("flask-surface").setAttribute("d","M112 " + flaskLevel + "H222");
+  $("distillate-liquid").setAttribute("y",collectedLevel);
+  $("distillate-surface").setAttribute("d","M410 " + collectedLevel + "H448");
+  $("distillate-pool").setAttribute("visibility",fraction > 0 ? "visible" : "hidden");
+  $("condensate-drops").setAttribute("visibility",fraction > 0 ? "visible" : "hidden");
+  $("volume-collected").textContent = (5*fraction).toFixed(1) + " cm³";
+}
+
+function renderDistill(record) {
+  const stage = record.stage;
+  const actions = ["Set up and add the sample","Heat the sample","Heating…","Reduce the heat and collect",
+    "Collecting distillate…","Turn off the burner",""];
+  const messages = [
+    "Measure 40 cm³ of fresh original sample into the conical flask.",
+    "The delivery tube leads into an open receiving tube cooled by ice and water.",
+    "Watch for bubbles as the sample reaches boiling point.",
+    "The sample is boiling. Reduce the heat to keep it boiling gently.",
+    "Watch the vapour travel and the condensate collect as liquid water.",
+    "5 cm³ of distillate has collected. Turn off the burner.",
+    "The burner is off. Once the apparatus has cooled, take 4 cm³ of the distillate for the next test."
+  ];
+  $("scene-title").textContent = "Distil and collect the water";
+  worksheet(distillMethod,[0,1,1,2,2,3,4][stage]);
+  setAction(actions[stage],stage === 6 ? "Re-test the collected distillate" : "",stage === 2 || stage === 4);
+  $("status").textContent = messages[stage];
+  $("note").textContent = "Water boils in the flask and condenses in the cooled receiving tube. Any dissolved salts stay in the flask.";
+}
+
+function heatAvailable() {
+  if (frame === undefined) return true;
+  $("status").textContent = "Wait for the other heating step to finish.";
+  return false;
+}
+
+function advanceDistillation(record) {
+  const heating = record.stage === 1 || record.stage === 3;
+  if (heating && !heatAvailable()) return;
+  record.stage++;
+  record.progress = 0;
+  render();
+  if (heating) {
+    const duration = record.stage === 2 ? 2300 : 4800;
+    animateStage(record, () => page === "distill" && run().distill === record,
+      progress => updateDistillation(record,progress), () => {record.stage++;}, duration);
+  }
+  if (record.stage === 6) focusControl();
+}
+
+function worksheet(method, current) {
+  $("method").innerHTML = method.map((instruction,i) =>
+    '<li' + (i === current ? ' aria-current="step"' : '') + '>' + instruction + '</li>').join("");
+}
+
+
+function drawScene() {
+  const makeScene = {ph:indicatorScene,distill:distillationScene};
+  $("scene").innerHTML = isBathPage() ?
+    (["loaded","heating","dry"].includes(bathTest().bath) ? bathScene() : balanceScene()) :
+    makeScene[page]();
+}
+
+function setAction(label, nextLabel = "", waiting = false) {
+  $("action").hidden = !label;
+  $("action").disabled = waiting;
+  $("action").textContent = label;
+  $("next").hidden = !nextLabel;
+  $("next").textContent = nextLabel;
+}
+
+function availablePages(record) {
+  return {
+    ph:true,
+    solids:record.phStage === 3,
+    distill:record.original.bath === "finished",
+    retest:record.distill.stage === 6,
+    results:seawaterComplete()
+  };
+}
+
+function resumePage(record) {
+  if (isComplete(record)) return "results";
+  const available = availablePages(record);
+  return ["retest","distill","solids","ph"].find(stage => available[stage]);
+}
+
+function render() {
+  const record = run();
+  const available = availablePages(record);
+  document.querySelectorAll("[data-page]").forEach(button => {
+    button.disabled = !available[button.dataset.page];
+    if (button.dataset.page === page) button.setAttribute("aria-current","step");
+    else button.removeAttribute("aria-current");
+  });
+  $("sample-hint").hidden = seawaterComplete();
+  for (const [index,item] of samples.entries()) {
+    const button = $("sample-" + item.id);
+    const complete = isComplete(runs[item.id]);
+    button.disabled = index !== 0 && !seawaterComplete();
+    button.setAttribute("aria-pressed", index === selected);
+    button.querySelector("span").textContent = complete ? "✓" : "";
+    button.setAttribute("aria-label",item.name + (complete ? ", run complete" : ""));
+  }
+
+  $("lab").hidden = page === "results";
+  $("results").hidden = page !== "results";
+  if (page === "results") {
+    renderResults();
+    return;
+  }
+  const subtitle = {solids:" · fresh, untreated sample",distill:" · fresh portion of original sample",retest:" · collected distillate"};
+  $("scene-subtitle").textContent = sample().name + (subtitle[page] || "");
+  $("ph-options").hidden = page !== "ph" || record.phStage !== 2;
+  $("readings").hidden = !isBathPage();
+  $("model-note").hidden = page !== "solids" || sample().id !== "salt";
+  if (page === "ph") renderPh(record);
+  else if (page === "distill") renderDistill(record.distill);
+  else renderSolids(bathTest());
+  drawScene();
+}
+
+function renderPh(record) {
+  $("scene-title").textContent = "Presumptive test · pH";
+  worksheet(phMethod,record.phStage);
+  $("note").textContent = "Pure water is neutral at room temperature. A pH of 7 is consistent with purity. Dissolved substances can also be present in neutral water.";
+  const steps = ["Add water to the test tube","Add universal indicator","",""];
+  const messages = [
+    "Use a clean test tube.",
+    "Add a few drops of indicator to the sample.",
+    "Choose the pH that matches the colour in the test tube.",
+    "Recorded pH " + sample().ph + " for " + sample().name.toLowerCase() + "."
+  ];
+  setAction(steps[record.phStage], record.phStage === 3 ? "Test this sample for dissolved solids" : "");
+  $("status").textContent = record.phMessage || messages[record.phStage];
+}
+
+function renderSolids(record) {
+  const retest = page === "retest";
+  $("scene-title").textContent = retest ? "Re-test the distillate for dissolved solids" : "Test for dissolved solids";
+  const active = bathStages.indexOf(record.bath);
+  const actions = ["Weigh the empty watch glass","Add 4 cm³ and set up the water bath","Heat the water bath","Evaporating…","Remove with tongs and cool","Reweigh the watch glass",""];
+  const messages = [
+    "Start with a clean, dry watch glass.",
+    retest ? "Measure 4 cm³ from the collected distillate, so you test the same volume as before." :
+      "Use a fresh portion of water straight from the sample bottle. The portion containing indicator stays in the test tube.",
+    "The sample is in the watch glass. The beaker underneath contains tap water for heating.",
+    "Water evaporates from the watch glass as the water bath heats it.",
+    "The water has evaporated from the watch glass. The burner is off and there is still water in the bath.",
+    "The watch glass has cooled. Its underside is dry and it is ready to weigh.",
+    retest ? "No dry residue was detectable in the distillate." : "Recorded dry residue of " + mass(sampleResidue()) + "."
+  ];
+  const method = retest ? solidsMethod.map((instruction,index) => index === 1 ?
+    "Measure 4 cm³ of the collected distillate into the watch glass. Place it over the tap-water bath." : instruction) : solidsMethod;
+  worksheet(method,[0,1,2,2,3,4,5][active]);
+  setAction(actions[active],active === 6 ? (retest ? "Compare before and after" : "Distil this water sample") : "", active === 3);
+  $("status").textContent = messages[active];
+  $("before").textContent = active > 0 ? mass(emptyMass) : dash;
+  $("after").textContent = active === 6 ? mass(emptyMass+sampleResidue()) : dash;
+  $("residue").textContent = active === 6 ? mass(sampleResidue()) : dash;
+  $("note").textContent = active === 6 ?
+    mass(emptyMass+sampleResidue()) + " − " + mass(emptyMass) + " = " + mass(sampleResidue()) +
+      (sampleResidue() === 0 ? " of detectable dry residue." : " of dry residue.") +
+      (retest ? " The original sample left " + mass(sample().residue) + "." : "") :
+    "Use equal volumes to compare the dry residues. The water from the sample evaporates. Any dissolved salts stay on the watch glass.";
+}
+
+
+function renderResults() {
+  $("result-rows").innerHTML = samples.map(item => {
+    const record = runs[item.id];
+    const hasPh = record.phStage === 3;
+    const stage = record.original.bath;
+    const measured = stage !== "empty";
+    const finished = stage === "finished";
+    return '<tr><th scope="row">' + item.name + '</th><td>' + (hasPh ? item.ph : dash) +
+      '</td><td>' + (measured && stage !== "weighed" ? "4 cm³" : dash) +
+      '</td><td>' + (measured ? mass(emptyMass) : dash) +
+      '</td><td>' + (finished ? mass(emptyMass+item.residue) : dash) +
+      '</td><td>' + (finished ? mass(item.residue) : dash) +
+      '</td><td>' + (isComplete(record) ? mass(0) : dash) + '</td></tr>';
+  }).join("");
+  const allComplete = samples.every(item => isComplete(runs[item.id]));
+  $("result-status").textContent = allComplete ?
+    "Which results show why pH alone cannot confirm purity?" :
+    "Compare the residue from 4 cm³ before and after distillation. Choose another water sample above to repeat the full process.";
+}
+
+function focusControl() {
+  if (page === "results") $("results-title").focus();
+  else if (!$("action").hidden && !$("action").disabled) $("action").focus();
+  else if (!$("ph-options").hidden) $("ph-options").querySelector("button").focus();
+  else if (!$("next").hidden) $("next").focus();
+}
+
+
+function animateStage(record, onScreen, update, finish, duration) {
+  const started = performance.now();
+  const animationLength = prefersLessMotion.matches ? 500 : duration;
+  let lastDraw = -Infinity;
+  function step(now) {
+    record.progress = Math.min(1,(now-started)/animationLength);
+    const visible = onScreen();
+    if (record.progress === 1) {
+      finish();
+      frame = undefined;
+      if (visible) {
+        const active = document.activeElement;
+        render();
+        if (active === $("action") || active === document.body) focusControl();
+      }
+      return;
+    }
+    if (visible && now-lastDraw > 100) {
+      update(record.progress);
+      lastDraw = now;
+    }
+    frame = requestAnimationFrame(step);
+  }
+  frame = requestAnimationFrame(step);
+}
+
+function updateBath(progress) {
+  $("scene").querySelectorAll(".bath-motion").forEach(item => item.setAttribute("visibility",progress > .08 ? "visible" : "hidden"));
+  const level = 20 + 19 * progress;
+  $("sample-liquid").setAttribute("y",level);
+  $("sample-surface").setAttribute("d","M-100 " + level + "H100");
+  if ($("deposit")) $("deposit").setAttribute("opacity",Math.min(1,Math.max(0,(progress-.81)/.19)));
+  if ($("ion-solution")) {
+    $("ion-solution").setAttribute("opacity",Math.min(1,1.37*(1-progress)));
+    $("ion-solid").setAttribute("opacity",Math.max(0,(progress-.35)/.65));
+  }
+}
+
+document.querySelector("nav").addEventListener("click", event => {
+  const button = event.target.closest("[data-page]");
+  if (!button || !availablePages(run())[button.dataset.page]) return;
+  page = button.dataset.page;
+  render();
+  if (page === "results") focusControl();
+});
+$("samples").addEventListener("click", event => {
+  const button = event.target.closest("[data-sample]");
+  if (!button || (Number(button.dataset.sample) !== 0 && !seawaterComplete())) return;
+  selected = Number(button.dataset.sample);
+  page = resumePage(run());
+  render();
+  focusControl();
+});
+
+$("action").addEventListener("click", () => {
+  if ($("action").hidden || $("action").disabled) return;
+  const record = run();
+  if (page === "ph") {
+    record.phStage++;
+    render();
+    if (record.phStage === 2) focusControl();
+    return;
+  }
+  if (page === "distill") {
+    advanceDistillation(record.distill);
+    return;
+  }
+  if (!isBathPage()) return;
+  const test = bathTest();
+  const startHeating = test.bath === "loaded";
+  if (startHeating && !heatAvailable()) return;
+  test.bath = bathStages[bathStages.indexOf(test.bath)+1];
+  render();
+  if (startHeating) animateStage(test, () => isBathPage() && bathTest() === test, updateBath, () => {test.bath = "dry";}, 5000);
+  if (test.bath === "finished") focusControl();
+});
+
+$("ph-options").addEventListener("click", event => {
+  const button = event.target.closest("[data-ph]");
+  if (!button || page !== "ph" || run().phStage !== 2) return;
+  const record = run();
+  if (Number(button.dataset.ph) !== sample().ph) {
+    record.phMessage = "Look at the solution colour again and choose the closest match.";
+    $("status").textContent = record.phMessage;
+    return;
+  }
+  record.phMessage = "";
+  record.phStage = 3;
+  render();
+  focusControl();
+});
+
+$("next").addEventListener("click", () => {
+  const stage = nextPage[page];
+  if (!stage || !availablePages(run())[stage]) return;
+  page = stage;
+  render();
+  focusControl();
+});
+
+$("reset").addEventListener("click", () => {
+  if (frame !== undefined) cancelAnimationFrame(frame);
+  frame = undefined;
+  runs = newRuns();
+  page = "ph";
+  selected = 0;
+  render();
+  focusControl();
+});
+
+render();
+</script>
+</body>
+</html>
