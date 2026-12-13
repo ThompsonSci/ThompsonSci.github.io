@@ -50,16 +50,16 @@ li[aria-current="step"]{color:var(--ink);background:var(--accent-light);border-r
 .lens-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid #c7d7e8;border-radius:8px;background:#fff;color:var(--accent-dark);font-size:.84rem;font-weight:650;padding:6px 8px;min-height:34px}
 .lens-toggle:hover,.lens-toggle[aria-expanded="true"]{background:var(--accent-light)}
 .lens-toggle svg{width:17px;height:17px;flex:none}
-.magnifier{transform-box:view-box;transform-origin:0 0;transition:transform .72s cubic-bezier(.2,.75,.25,1)}
-.magnifier-glass{fill:#fff;fill-opacity:.82;stroke:#1759b8;stroke-width:3}
+.magnifier{transform-box:view-box;transform-origin:0 0;transition:transform .5s cubic-bezier(.2,.75,.25,1)}
+.magnifier-glass{fill:#fff;fill-opacity:.82;stroke:#1759b8;stroke-width:4}
 .magnifier-rim{fill:none;stroke:#fff;stroke-width:1}
-.magnifier-handle{stroke:#1759b8;stroke-width:8;stroke-linecap:round}
-.magnifier-handle-core{stroke:#9ec1e8;stroke-width:3;stroke-linecap:round}
-.magnifier-particles{opacity:0;transition:opacity .2s ease .45s}
+.magnifier-handle{stroke:#1759b8;stroke-width:11;stroke-linecap:round}
+.magnifier-handle-core{stroke:#9ec1e8;stroke-width:4;stroke-linecap:round}
+.magnifier-particles{opacity:0;transition:opacity .12s ease .24s}
 .magnifier-particles.is-visible{opacity:1}
-.ion-drift{transform-box:fill-box;transform-origin:center;animation:ion-drift 2.4s ease-in-out infinite alternate}
-.particle-hydrogen .ion-drift{animation-duration:1.6s}
-@keyframes ion-drift{to{transform:translate(4px,-5px)}}
+.ion-drift{transform-box:fill-box;transform-origin:center;animation:ion-drift 1.15s ease-in-out infinite alternate}
+.particle-hydrogen .ion-drift{animation-duration:.72s}
+@keyframes ion-drift{to{transform:translate(13px,-11px)}}
 .particles{margin-top:13px}
 .particles .panel-head{padding-bottom:8px}
 .particles-equation{padding:10px 15px 13px;border-top:1px solid var(--line);font-size:.85rem}
@@ -118,25 +118,10 @@ footer a{color:var(--accent-dark);text-underline-offset:2px}
         <div class="readout" aria-label="Current readings">
           <span>Stopclock <strong id="clock">—</strong></span>
           <span id="last-reading">No readings recorded yet</span>
-          <button class="lens-toggle" id="lens-toggle" type="button" aria-expanded="false" aria-controls="particle-view">
+          <button class="lens-toggle" id="lens-toggle" type="button" aria-expanded="false" aria-controls="magnifier-particles">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.25"/><path d="m12 12 5 5" stroke-linecap="round"/></svg>
-            Magnify reaction
+            <span id="lens-label">Magnify reaction</span>
           </button>
-        </div>
-      </section>
-      <section class="visual particles" id="particle-view" hidden aria-labelledby="particle-title">
-        <div class="panel-head">
-          <h2 id="particle-title">Inside the flask</h2>
-          <p id="particle-status"></p>
-        </div>
-        <svg viewBox="0 0 500 218" role="img" aria-label="Magnified particle model of magnesium reacting with hydrogen ions in hydrochloric acid">
-          <defs><clipPath id="particle-clip"><rect x="13" y="8" width="474" height="199" rx="10"/></clipPath></defs>
-          <rect x="13" y="8" width="474" height="199" rx="10" fill="#eef4f7" stroke="#c8dbe5"/>
-          <g id="particle-layer" clip-path="url(#particle-clip)"></g>
-        </svg>
-        <div class="particles-equation">
-          <strong>Mg(s) + 2H⁺(aq) → Mg²⁺(aq) + H₂(g)</strong>
-          <p class="particle-key">Chloride ions (Cl⁻) stay in solution. Particle sizes and numbers are modelled.</p>
         </div>
       </section>
       <div class="side">
@@ -178,7 +163,7 @@ footer a{color:var(--accent-dark);text-underline-offset:2px}
     </div>
   </div>
   <footer>
-    <p>The syringe readings and timings are modelled. Each run takes 40 seconds and shows 100 seconds of simulated reaction time.</p>
+    <p>The syringe readings and timings are modelled. Each run takes 12 seconds and shows 100 seconds of simulated reaction time.</p>
     <p>Method references · <a href="https://filestore.aqa.org.uk/resources/chemistry/AQA-8462-PRACTICALS-HB.PDF#page=18">AQA practical handbook</a> · <a href="https://www.aqa.org.uk/subjects/chemistry/gcse/chemistry-8462/specification/practical-assessment">AQA GCSE Chemistry specification</a></p>
   </footer>
 </main>
@@ -195,7 +180,7 @@ const interval = 10;
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll("[data-page]")];
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const runDuration = 40000;
+const runDuration = 12000;
 const trialClasses = ["dilute","concentrated"];
 const freshRun = () => ({stage:"empty", readings:[]});
 let runs = concentrations.map(freshRun);
@@ -209,7 +194,7 @@ const scale = volume => 276 + 4.4 * volume;
 const tube = "M153 119V91Q153 79 168 79H227Q240 79 240 92V136Q240 145 251 145H271";
 const flask = "M134 124V177Q134 187 128 198L77 287Q64 310 93 310H213Q237 310 224 287L176 198Q171 187 171 177V124";
 const apparatus = `
-<svg id="lab-svg" viewBox="0 0 792 326" role="img" aria-label="Conical flask and gas syringe" xmlns="http://www.w3.org/2000/svg">
+<svg id="lab-svg" viewBox="0 0 792 356" role="img" aria-label="Conical flask and gas syringe" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e4eef5"/></linearGradient>
     <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#eaf1f5"/><stop offset=".55" stop-color="#c4d3dd"/><stop offset="1" stop-color="#8ea9ba"/></linearGradient>
@@ -259,25 +244,20 @@ const apparatus = `
     <path d="M390 231L365 216L333 167" class="diagram-line"/>
   </g>
   <g id="magnifier" class="magnifier" transform="translate(642 38) scale(.38)" aria-hidden="true">
-    <path class="magnifier-handle" d="M27 27L54 54"/>
-    <path class="magnifier-handle-core" d="M27 27L54 54"/>
-    <circle class="magnifier-glass" r="34"/>
-    <circle class="magnifier-rim" r="30"/>
+    <path class="magnifier-handle" d="M77 77L112 112"/>
+    <path class="magnifier-handle-core" d="M77 77L112 112"/>
+    <circle class="magnifier-glass" r="104"/>
     <g id="magnifier-particles" class="magnifier-particles" clip-path="url(#magnifier-clip)">
-      <defs><clipPath id="magnifier-clip"><circle r="29"/></clipPath></defs>
-      <circle r="29" fill="#e6f6fa"/>
-      <g font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central">
-        <g class="particle-hydrogen ion-drift"><circle cx="-13" cy="-15" r="5.4" fill="#ffe9e8" stroke="#ae514f" stroke-width="1.2"/><text x="-13" y="-15" font-size="5.5" font-weight="700" fill="#24384a">H⁺</text></g>
-        <g class="particle-hydrogen ion-drift" style="animation-delay:-.8s"><circle cx="13" cy="-13" r="5.4" fill="#ffe9e8" stroke="#ae514f" stroke-width="1.2"/><text x="13" y="-13" font-size="5.5" font-weight="700" fill="#24384a">H⁺</text></g>
-        <g class="ion-drift" style="animation-duration:3s"><circle cx="22" cy="2" r="5.3" fill="#e3eeff" stroke="#537caf" stroke-width="1.1"/><text x="22" y="2" font-size="5" font-weight="700" fill="#24384a">Cl⁻</text></g>
-        <g fill="#d5e0e6" stroke="#587387" stroke-width="1.2">
-          <circle cx="-27" cy="17" r="7.2"/><circle cx="-12.6" cy="17" r="7.2"/><circle cx="1.8" cy="17" r="7.2"/><circle cx="16.2" cy="17" r="7.2"/><circle cx="30.6" cy="17" r="7.2"/>
-        </g>
-        <g font-size="5.2" font-weight="700" fill="#24384a">
-          <text x="-27" y="17">Mg</text><text x="-12.6" y="17">Mg</text><text x="1.8" y="17">Mg</text><text x="16.2" y="17">Mg</text><text x="30.6" y="17">Mg</text>
-        </g>
+      <circle r="100" fill="#e6f6fa"/>
+      <text x="0" y="-78" text-anchor="middle" font-size="14" font-weight="700" fill="#243f58">Inside the flask</text>
+      <g transform="translate(-166 -58) scale(.8)">
+        <g id="particle-layer"></g>
       </g>
     </g>
+    <circle class="magnifier-rim" r="100"/>
+    <circle id="magnifier-outline" r="104" fill="none" stroke="#1759b8" stroke-width="4"/>
+    <defs><clipPath id="magnifier-clip"><circle r="99"/></clipPath></defs>
+    <desc id="particle-status">Click Magnify reaction to see moving acid ions and magnesium atoms.</desc>
   </g>
   <path d="M363 95L375 112M135 77L151 88M182 223L222 218" class="diagram-line"/>
   <text x="33" y="72" class="diagram-label">Delivery tube</text>
@@ -362,8 +342,8 @@ function renderParticles(time,stage) {
 
   const times = collisionTimes[page];
   const messages = {
-    empty:"Add the acid to see the ions in solution.",
-    ready:"Hydrochloric acid contains hydrogen ions (H⁺) and chloride ions (Cl⁻).",
+    empty:"Click Magnify reaction to see moving acid ions and magnesium atoms.",
+    ready:"Hydrochloric acid contains moving hydrogen ions (H⁺) and chloride ions (Cl⁻). Magnesium atoms are touching in a solid strip.",
     running:shownTime < times.at(-1) ?
       "Hydrogen ions react at the magnesium surface. Dissolved magnesium ions and hydrogen gas form." :
       "The magnesium has been used up. Excess acid and dissolved magnesium ions remain.",
@@ -528,18 +508,11 @@ $("lens-toggle").addEventListener("click",()=>{
   lensOpen = !lensOpen;
   $("lens-toggle").setAttribute("aria-expanded",lensOpen);
   const stage = runs[page].stage;
-  $("magnifier").setAttribute("transform",lensOpen ? "translate(154 265) scale(.84)" : "translate(642 38) scale(.38)");
+  $("magnifier").setAttribute("transform",lensOpen ? "translate(153 250) scale(1)" : "translate(642 38) scale(.38)");
   $("magnifier-particles").classList.toggle("is-visible",lensOpen);
+  $("lens-label").textContent = lensOpen ? "Close magnifier" : "Magnify reaction";
   show("lens-target",lensOpen && stage !== "empty");
-  if (lensOpen) {
-    window.setTimeout(()=>{
-      if (!lensOpen) return;
-      $("particle-view").hidden = false;
-      renderParticles(apparatusTime,runs[page].stage);
-    },motion.matches ? 0 : 650);
-  } else {
-    $("particle-view").hidden = true;
-  }
+  if (lensOpen) renderParticles(apparatusTime,stage);
 });
 
 $("reset").addEventListener("click",()=>{
