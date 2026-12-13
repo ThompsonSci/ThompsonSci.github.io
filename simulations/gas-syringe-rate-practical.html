@@ -243,6 +243,10 @@ const apparatus = `
     <text x="399" y="237" class="diagram-label">Hydrogen gas</text>
     <path d="M390 231L365 216L333 167" class="diagram-line"/>
   </g>
+  <path d="M363 95L375 112M135 77L151 88M182 223L222 218" class="diagram-line"/>
+  <text x="33" y="72" class="diagram-label">Delivery tube</text>
+  <text x="227" y="222" class="diagram-label">Conical flask</text>
+  <g id="solution-label" visibility="hidden"><path d="M215 255L258 260" class="diagram-line"/><text x="267" y="265" class="diagram-label">Hydrochloric acid</text></g>
   <g id="magnifier" class="magnifier" transform="translate(642 38) scale(.24)" aria-hidden="true">
     <path class="magnifier-handle" d="M77 77L112 112"/>
     <path class="magnifier-handle-core" d="M77 77L112 112"/>
@@ -258,10 +262,6 @@ const apparatus = `
     <defs><clipPath id="magnifier-clip"><circle r="99"/></clipPath></defs>
     <desc id="particle-status">Click Magnify reaction to see moving acid ions and magnesium atoms.</desc>
   </g>
-  <path d="M363 95L375 112M135 77L151 88M182 223L222 218" class="diagram-line"/>
-  <text x="33" y="72" class="diagram-label">Delivery tube</text>
-  <text x="227" y="222" class="diagram-label">Conical flask</text>
-  <g id="solution-label" visibility="hidden"><path d="M215 255L258 260" class="diagram-line"/><text x="267" y="265" class="diagram-label">Hydrochloric acid</text></g>
 </svg>`;
 $("apparatus").innerHTML = apparatus;
 
