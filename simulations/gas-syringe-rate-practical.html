@@ -58,9 +58,8 @@ li[aria-current="step"]{color:var(--ink);background:var(--accent-light);border-r
 .magnifier-particles{opacity:0;transition:opacity .12s ease .24s}
 .magnifier-particles.is-visible{opacity:1}
 #lab-svg.lens-open #solution-label,#lab-svg.lens-open #flask-label,#lab-svg.lens-open #flask-label-line{visibility:hidden}
-.ion-drift{transform-box:fill-box;transform-origin:center;animation:ion-drift .8s ease-in-out infinite alternate}
-.particle-hydrogen .ion-drift{animation-duration:.5s}
-@keyframes ion-drift{to{transform:translate(17px,-14px)}}
+.particle-window{width:100%;height:100%;overflow:hidden;border-radius:50%;background:#e6f6fa}
+#particle-canvas{display:block;width:100%;height:100%}
 .particles{margin-top:13px}
 .particles .panel-head{padding-bottom:8px}
 .particles-equation{padding:10px 15px 13px;border-top:1px solid var(--line);font-size:.85rem}
@@ -97,7 +96,7 @@ footer a{color:var(--accent-dark);text-underline-offset:2px}
 @keyframes flow{to{stroke-dashoffset:-29}}
 @media(max-width:780px){.wrap{width:calc(100% - 40px)}header .wrap{padding-block:26px 18px}.workspace{grid-template-columns:1fr;gap:15px}}
 @media(max-width:480px){.wrap{width:calc(100% - 28px)}header .wrap{flex-wrap:wrap;gap:10px}h1{font-size:clamp(1.85rem,8vw,2.6rem)}nav{margin-bottom:14px}nav button{font-size:.77rem;padding:6px}.visual{border-radius:13px}.panel-head{padding:13px 13px 0}.readout{padding:8px 13px 11px}}
-@media(prefers-reduced-motion:reduce){.bubble,.flow,.ion-drift{animation:none}.magnifier{transition:none}.magnifier-particles{transition:none}}
+@media(prefers-reduced-motion:reduce){.bubble,.flow{animation:none}.magnifier{transition:none}.magnifier-particles{transition:none}}
 </style>
 </head>
 <body>
@@ -180,7 +179,6 @@ const lastIndex = curves[0].length - 1;
 const interval = 10;
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll("[data-page]")];
-const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const runDuration = 12000;
 const trialClasses = ["dilute","concentrated"];
 const freshRun = () => ({stage:"empty", readings:[]});
@@ -188,7 +186,6 @@ let runs = concentrations.map(freshRun);
 let page = 0;
 let frame = null;
 let lensOpen = false;
-let lastParticleFrame = "";
 let apparatusTime = 0;
 
 const scale = volume => 276 + 4.4 * volume;
@@ -255,9 +252,11 @@ const apparatus = `
     <circle class="magnifier-glass" r="104"/>
     <g id="magnifier-particles" class="magnifier-particles" clip-path="url(#magnifier-clip)">
       <circle r="100" fill="#e6f6fa"/>
-      <g transform="translate(-217 -117) scale(1.05)">
-        <g id="particle-layer"></g>
-      </g>
+      <foreignObject x="-99" y="-99" width="198" height="198" clip-path="url(#magnifier-clip)">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="particle-window">
+          <canvas id="particle-canvas" width="240" height="240" role="img" aria-label="Moving hydrochloric acid ions react with a chain of magnesium atoms">Magnified particle model</canvas>
+        </div>
+      </foreignObject>
     </g>
     <circle class="magnifier-rim" r="100"/>
     <circle id="magnifier-outline" r="104" fill="none" stroke="#1759b8" stroke-width="4"/>
@@ -271,13 +270,7 @@ function show(id, visible) {
   $(id).setAttribute("visibility",visible ? "visible" : "hidden");
 }
 
-const particleStyle = {
-  hydrogen: ["H⁺","#ffe9e8","#ae514f"],
-  chloride: ["Cl⁻","#e3eeff","#537caf"],
-  magnesiumIon: ["Mg²⁺","#efe5ff","#8262ad"],
-  magnesium: ["Mg","#d5e0e6","#587387"]
-};
-const atoms = Array.from({length:6},(_,i)=>[132+i*30,183]);
+const metalAtoms = Array.from({length:6},(_,i)=>[68+i*21,190]);
 const totalGas = curves[0].at(-1);
 
 function timeAtVolume(readings,volume) {
@@ -285,83 +278,209 @@ function timeAtVolume(readings,volume) {
   const start = readings[index-1];
   return interval*(index-1+(volume-start)/(readings[index]-start));
 }
-const collisionTimes = curves.map(readings=>atoms.map((_,i)=>timeAtVolume(readings,totalGas*(i+1)/atoms.length)));
+const collisionTimes = curves.map(readings=>metalAtoms.map((_,i)=>timeAtVolume(readings,totalGas*(i+1)/metalAtoms.length)));
+let particleScenes = concentrations.map(()=>null);
+let particleFrame = null;
+let particleLastFrame = 0;
+const particleCanvas = $("particle-canvas");
+const particleContext = particleCanvas.getContext("2d");
 
-function ion(kind,x,y,r=11) {
-  const [label,fill,stroke] = particleStyle[kind];
-  const moving = kind === "hydrogen" || kind === "chloride";
-  return '<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+')" class="particle-'+kind+'"><g class="'+(moving?'ion-drift':'')+'"><circle r="'+r+
-    '" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.35"/><text class="particle-label">'+label+'</text></g></g>';
+function createParticleScene(concentrationIndex) {
+  let seed = 81731 + concentrationIndex*4519;
+  const random = () => {
+    seed = (seed*1664525 + 1013904223) >>> 0;
+    return seed/4294967296;
+  };
+  const count = concentrationIndex === 0 ? 16 : 24;
+  const used = [];
+  function spawnIon(kind) {
+    let x=120,y=75,attempts=0;
+    do {
+      x=22+random()*196;
+      y=21+random()*150;
+      attempts++;
+    } while (attempts<400 && (Math.hypot(x-120,y-120)>91 || used.some(([ux,uy])=>Math.hypot(x-ux,y-uy)<19)));
+    used.push([x,y]);
+    const angle=random()*Math.PI*2;
+    const speed=1.2+random()*1.2;
+    return {kind,x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:9,consumed:false};
+  }
+  return {
+    hydrogens:Array.from({length:count},()=>spawnIon("hydrogen")),
+    chlorides:Array.from({length:count},()=>spawnIon("chloride")),
+    metals:metalAtoms.map(([x,y])=>({x,y,hits:0})),
+    approachStarts:Array(metalAtoms.length).fill(null),
+    reacted:Array(metalAtoms.length).fill(false)
+  };
 }
 
-function spectatorIons(count,time) {
-  return Array.from({length:count},(_,i)=>{
-    const x = 42+(i%8)*(418/7)+Math.sin(time*.26+i*2.1)*8;
-    const y = 26+Math.floor(i/8)*30+Math.cos(time*.21+i*1.7)*4;
-    return ion("chloride",x,y);
-  }).join("");
+function ensureParticleScene(index) {
+  if (!particleScenes[index]) particleScenes[index]=createParticleScene(index);
+  return particleScenes[index];
 }
 
-function excessIons(count,time) {
-  return Array.from({length:count},(_,i)=>{
-    const side = i%2 === 0 ? 1 : -1;
-    const x = 250+side*(162+(Math.floor(i/2)%3)*23)+Math.sin(time*.33+i)*4;
-    const y = 108+Math.floor(i/6)*32+Math.cos(time*.23+i)*6;
-    return ion("hydrogen",x,y);
-  }).join("");
+function moveIon(ion,frameScale) {
+  ion.vx += (Math.random()-.5)*.08*frameScale;
+  ion.vy += (Math.random()-.5)*.08*frameScale;
+  const speed=Math.hypot(ion.vx,ion.vy);
+  const maxSpeed=2.8;
+  if (speed>maxSpeed) {
+    ion.vx=ion.vx/speed*maxSpeed;
+    ion.vy=ion.vy/speed*maxSpeed;
+  }
+  ion.x += ion.vx*frameScale;
+  ion.y += ion.vy*frameScale;
+  const dx=ion.x-120,dy=ion.y-120;
+  const distance=Math.hypot(dx,dy);
+  const boundary=99-ion.r;
+  if (distance>boundary) {
+    const nx=dx/distance,ny=dy/distance;
+    ion.x=120+nx*boundary;
+    ion.y=120+ny*boundary;
+    const dot=ion.vx*nx+ion.vy*ny;
+    ion.vx-=2*dot*nx;
+    ion.vy-=2*dot*ny;
+  }
 }
 
-function reactingParticles(time,stage) {
-  const times = collisionTimes[page];
-  return atoms.map(([x,y],i)=>{
-    const age = time-times[i];
-    if (age < 0) {
-      const approach = stage === "ready" ? 0 : Math.max(0,1+age/8);
-      const wave = time*.5+i;
-      const pair = [-1,1].map(sign=>ion("hydrogen",
-        x+sign*(8+8*(1-approach))+Math.sin(wave+sign)*(1-approach)*7,
-        y-17-(56+sign*10)*(1-approach)+Math.cos(wave-sign)*(1-approach)*8)).join("");
-      return ion("magnesium",x,y,15)+pair;
-    }
-    const spread = Math.min(age,13);
-    const product = ion("magnesiumIon",x+spread*(i%2?1.8:-1.8)+Math.sin(age*.24)*5,y-1-3.5*spread,13);
-    if (age > 13) return product;
-    const lift = y-10-age*9;
-    const bubble = '<g transform="translate('+x+' '+lift.toFixed(1)+')" opacity="'+
-      Math.min(1,(14-age)/3).toFixed(2)+'"><circle r="16" fill="#effbff" fill-opacity=".87" stroke="#4c96b3" stroke-width="1.5"/>'+
-      '<circle cx="-3" cy="-4" r="3.7" fill="#9ed1df"/><circle cx="3" cy="-4" r="3.7" fill="#9ed1df"/>'+
-      '<text class="particle-label" y="5">H₂</text></g>';
-    return product+bubble;
-  }).join("");
+function drawCanvasIon(ion,label) {
+  const ctx=particleContext;
+  const hydrogen=ion.kind==="hydrogen";
+  ctx.beginPath();
+  ctx.arc(ion.x,ion.y,ion.r,0,Math.PI*2);
+  ctx.fillStyle=hydrogen?"#fff4f2":"#edf3ff";
+  ctx.strokeStyle=hydrogen?"#ae514f":"#537caf";
+  ctx.lineWidth=2;
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle="#24384a";
+  ctx.font="700 10px system-ui, sans-serif";
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillText(label,ion.x,ion.y);
 }
 
-function renderParticles(time,stage) {
-  const shownTime = motion.matches ? Math.floor(time/interval)*interval : Math.floor(time*5)/5;
-  const key = page+":"+stage+":"+shownTime;
-  if (key === lastParticleFrame) return;
-  lastParticleFrame = key;
-
-  const times = collisionTimes[page];
-  const messages = {
+function drawParticleModel(time,stage,deltaMs=16.67) {
+  const ctx=particleContext;
+  const statusMessages={
     empty:"Click Magnify reaction to see moving acid ions and magnesium atoms.",
-    ready:"Hydrochloric acid contains moving hydrogen ions (H⁺) and chloride ions (Cl⁻). Magnesium atoms are touching in a solid strip.",
-    running:shownTime < times.at(-1) ?
-      "Hydrogen ions react at the magnesium surface. Dissolved magnesium ions and hydrogen gas form." :
-      "The magnesium has been used up. Excess acid and dissolved magnesium ions remain.",
+    ready:"Hydrochloric acid contains moving hydrogen ions (H⁺) and chloride ions (Cl⁻). Magnesium atoms touch in a solid strip.",
+    running:"Hydrogen ions move to the magnesium surface. Magnesium ions and hydrogen gas form.",
     done:"The magnesium has been used up. Excess acid and dissolved magnesium ions remain."
   };
-  const status = $("particle-status");
-  if (status.textContent !== messages[stage]) status.textContent = messages[stage];
-  if (stage === "empty") {
-    $("particle-layer").innerHTML = "";
+  const status=$("particle-status");
+  if (status.textContent!==statusMessages[stage]) status.textContent=statusMessages[stage];
+  ctx.clearRect(0,0,particleCanvas.width,particleCanvas.height);
+  ctx.fillStyle="#e6f6fa";
+  ctx.fillRect(0,0,particleCanvas.width,particleCanvas.height);
+  if (stage==="empty") {
+    ctx.fillStyle="#516174";
+    ctx.font="600 12px system-ui, sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText("Add the acid to reveal the ions",120,120);
     return;
   }
-  const chlorideCount = page === 0 ? 16 : 24;
-  const excessHydrogen = chlorideCount - atoms.length*2;
-  $("particle-layer").innerHTML = '<rect x="13" y="8" width="474" height="199" fill="#e6f6fa"/>'+
-    spectatorIons(chlorideCount,shownTime)+
-    excessIons(excessHydrogen,shownTime)+
-    reactingParticles(shownTime,stage);
+
+  const scene=ensureParticleScene(page);
+  const frameScale=Math.min(2.2,Math.max(.4,deltaMs/16.67));
+  const running=stage==="running" || stage==="done";
+  for (const ion of scene.hydrogens) if (!ion.consumed) moveIon(ion,frameScale);
+  for (const ion of scene.chlorides) moveIon(ion,frameScale);
+
+  if (running) {
+    for (let i=0;i<scene.metals.length;i++) {
+      const targetTime=collisionTimes[page][i];
+      const startTime=Math.max(0,targetTime-8);
+      const pair=[scene.hydrogens[i*2],scene.hydrogens[i*2+1]];
+      const metal=scene.metals[i];
+      if (time>=startTime && time<targetTime && !scene.reacted[i]) {
+        if (!scene.approachStarts[i]) scene.approachStarts[i]=pair.map(ion=>[ion.x,ion.y]);
+        const progress=Math.max(0,Math.min(1,(time-startTime)/(targetTime-startTime||1)));
+        pair.forEach((ion,j)=>{
+          const [sx,sy]=scene.approachStarts[i][j];
+          const tx=metal.x+(j===0?-10:10),ty=metal.y-13;
+          ion.x=sx+(tx-sx)*progress;
+          ion.y=sy+(ty-sy)*progress;
+        });
+      }
+      if (time>=targetTime && !scene.reacted[i]) {
+        scene.reacted[i]=true;
+        pair.forEach(ion=>ion.consumed=true);
+      }
+    }
+  }
+
+  for (let i=0;i<scene.metals.length;i++) {
+    const metal=scene.metals[i];
+    if (!scene.reacted[i]) {
+      ctx.beginPath();
+      ctx.arc(metal.x,metal.y,11,0,Math.PI*2);
+      ctx.fillStyle="#c8d2d8";
+      ctx.strokeStyle="#587387";
+      ctx.lineWidth=1.6;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle="#24384a";
+      ctx.font="700 10px system-ui, sans-serif";
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText("Mg",metal.x,metal.y);
+    } else {
+      const age=Math.max(0,time-collisionTimes[page][i]);
+      const productY=metal.y-17-Math.min(age*6,42);
+      ctx.beginPath();
+      ctx.arc(metal.x+(i%2?1:-1)*Math.min(age,8),productY,10,0,Math.PI*2);
+      ctx.fillStyle="#efe5ff";
+      ctx.strokeStyle="#8262ad";
+      ctx.lineWidth=1.6;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle="#24384a";
+      ctx.font="700 9px system-ui, sans-serif";
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText("Mg²⁺",metal.x+(i%2?1:-1)*Math.min(age,8),productY);
+      const bubbleY=metal.y-16-Math.min(age*8,56);
+      ctx.beginPath();
+      ctx.arc(metal.x,bubbleY,11,0,Math.PI*2);
+      ctx.fillStyle="rgba(255,255,255,.82)";
+      ctx.strokeStyle="#4c96b3";
+      ctx.lineWidth=1.5;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle="#24384a";
+      ctx.font="700 9px system-ui, sans-serif";
+      ctx.fillText("H₂",metal.x,bubbleY);
+    }
+  }
+  for (const ion of scene.chlorides) drawCanvasIon(ion,"Cl⁻");
+  for (const ion of scene.hydrogens) if (!ion.consumed) drawCanvasIon(ion,"H⁺");
+}
+
+function startParticleAnimation() {
+  if (particleFrame!==null) return;
+  particleLastFrame=0;
+  function step(now) {
+    if (!lensOpen) {
+      particleFrame=null;
+      particleLastFrame=0;
+      return;
+    }
+    const delta=particleLastFrame ? Math.min(36,now-particleLastFrame) : 16.67;
+    particleLastFrame=now;
+    const stage=runs[page].stage;
+    const time=stage==="running" || stage==="done" ? apparatusTime : 0;
+    drawParticleModel(time,stage,delta);
+    particleFrame=requestAnimationFrame(step);
+  }
+  particleFrame=requestAnimationFrame(step);
+}
+
+function stopParticleAnimation() {
+  if (particleFrame!==null) cancelAnimationFrame(particleFrame);
+  particleFrame=null;
+  particleLastFrame=0;
 }
 
 function drawApparatus(time, volume, stage, evolving = false) {
@@ -382,7 +501,7 @@ function drawApparatus(time, volume, stage, evolving = false) {
   const seconds = Math.floor(time);
   const clockText = stage === "empty" || stage === "ready" ? "—" : seconds + " s";
   if ($("clock").textContent !== clockText) $("clock").textContent = clockText;
-  if (lensOpen) renderParticles(time,stage);
+  if (lensOpen && particleFrame===null) drawParticleModel(time,stage,0);
 }
 
 function render() {
@@ -444,8 +563,7 @@ function runReaction(run) {
     const fraction = (time-index*interval)/interval;
     const increase = dataset[index+1]-dataset[index];
     const volume = dataset[index]+fraction*increase;
-    const displayedVolume = motion.matches ? dataset[index] : volume;
-    drawApparatus(time,displayedVolume,"running",increase > 0);
+    drawApparatus(time,volume,"running",increase > 0);
     frame = requestAnimationFrame(step);
   }
   frame = requestAnimationFrame(step);
@@ -514,13 +632,19 @@ $("lens-toggle").addEventListener("click",()=>{
   $("lens-label").textContent = lensOpen ? "Close magnifier" : "Magnify reaction";
   $("lab-svg").classList.toggle("lens-open",lensOpen);
   show("lens-target",lensOpen && stage !== "empty");
-  if (lensOpen) renderParticles(apparatusTime,stage);
+  if (lensOpen) {
+    drawParticleModel(apparatusTime,stage,0);
+    startParticleAnimation();
+  } else {
+    stopParticleAnimation();
+  }
 });
 
 $("reset").addEventListener("click",()=>{
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
   runs = concentrations.map(freshRun);
+  particleScenes = concentrations.map(()=>null);
   page = 0;
   render();
   $("action").focus();
