@@ -53,7 +53,21 @@ const titration=(target='process')=>{
 let s=P('M92 12V207H141','none',3)+P('M92 49H172','none',2)+R(153,45,19,8,'#bbb')+P('M174 8V115M186 8V115')+P('M174 115L178 122H182L186 115M180 122V139')+P('M165 120H195','none',2)+circle(194,120,4,'white')+P('M176 28Q180 31 184 28','none',1)+R(176,31,8,84,'#ddd',0)+arr(19,i=>line([174,16+i*5],[i%5===0?182:179,16+i*5],.8))+P('M169 132V153L141 197Q139 203 147 203H213Q221 203 219 197L191 153V132')+P('M154 180H206L217 199H143Z','#ddd',1)+R(135,204,90,5,'white',1)+T(244,26,'Acid',12)+line([225,29],[186,35])+T(265,194,'Alkali + indicator',12)+line([235,190],[207,191]);
 return s+(target==='burette'?label(246,80,185,75):target==='flask'?label(266,145,207,179):'')};
 const profile=(end=false,target='type')=>A(50,190,330,190)+A(50,190,50,15)+T(25,70,'Energy',12)+T(188,209,'Progress of reaction',13)+P(`M65 115H115C140 115 145 30 180 30S225 ${end?75:158} 245 ${end?75:158}H315`,'none',2.5)+T(91,102,'Reactants',12)+T(280,end?61:145,'Products',12)+(target==='activation'?A(180,115,180,32)+P('M115 115H180','none',1)+T(195,80,'X',18):target==='change'?A(263,115,263,end?75:158)+P('M115 115H263','none',1)+T(280,115+(end?-20:22),'X',18):'');
-const syringe=()=>flask(86,91)+R(74,84,24,11,'#aaa')+P('M83 84V53H164M89 84V59H164')+R(164,39,126,34,'white')+P('M250 42V70M250 56H330M330 44V68','none',2)+arr(11,i=>line([171+i*10,39],[171+i*10,i%5===0?50:45],1))+T(86,203,'Reactants',12)+label(237,96,237,72);
+const syringe=()=>'<g transform="translate(9 0) scale(.95)" stroke="#222" stroke-width="1.5" stroke-linejoin="round">'+
+'<path d="M68 100V126L27 200Q22 210 34 210H126Q138 210 133 200L92 126V100" fill="white"/>'+
+'<path d="M44.2 169H115.8L133 200Q138 210 126 210H34Q22 210 27 200Z" fill="#ddd" stroke="none"/>'+
+'<path d="M68 100V126L27 200Q22 210 34 210H126Q138 210 133 200L92 126V100" fill="none"/>'+
+'<path d="M44.2 169H115.8" fill="none" stroke-width="1"/>'+
+'<rect x="67" y="89" width="26" height="12" fill="#b5b5b5"/>'+
+'<path d="M76 89V50H154V56H82V89Z" fill="white"/>'+
+'<rect x="152" y="46" width="12" height="14" fill="white"/>'+
+'<rect x="164" y="33" width="126" height="40" fill="white" stroke="none"/>'+
+'<rect x="235" y="36" width="98" height="34" fill="#dedede"/>'+
+'<rect x="333" y="29" width="6" height="48" rx="1" fill="#b5b5b5"/>'+
+'<path d="M290 33H164V73H290M290 27V39M290 67V79" fill="none"/>'+
+arr(12,i=>line([171+i*10,33],[171+i*10,i%5===0?45:40],.9))+
+'<path d="M216 74V101H248" fill="none" stroke-width="1"/></g>'+
+'<g transform="translate(9 0) scale(.95)">'+T(257,106,'X',17)+T(80,224,'Reactants',12)+'</g>';
 const rates=(target='plateau')=>A(48,185,330,185)+A(48,185,48,20)+T(190,207,'Time',15)+T(81,15,'Volume of gas',12)+P('M48 185C80 80 115 50 180 50H315','none',2.5)+(target==='tangent'?P('M58 142L166 29','none',1.5)+label(240,95,133,64):label(265,83,262,50));
 const column=()=>R(142,22,88,181,'#eee')+arr(5,i=>P(`M145 ${49+i*31}H230H298`))+A(25,184,142,184)+T(74,170,'Crude oil',14)+T(99,202,'Heated',12)+T(281,23,'Cooler',13)+T(280,203,'Hotter',13)+arr(5,i=>A(230,49+i*31,300,49+i*31));
 const cracking=()=>P('M26 82H205V110H26Q12 110 12 96Q12 82 26 82Z')+R(195,82,10,28,'#aaa')+P('M205 93H240V170H280V147M205 99H234V176H286V147')+P('M221 151V205H340V151')+P('M223 164H338V203H223Z','#ddd',1)+P('M267 189V40H302V189','white')+P('M269 105H300V187H269Z','#ddd',1)+P('M280 187V147M286 187V147')+dots([[36,96,4,'#555'],[44,96,4,'#555'],[52,96,4,'#555'],[119,97,3,'#888'],[130,98,3,'#888'],[140,97,3,'#888'],[151,98,3,'#888']])+burner(136,208)+T(45,59,'Alkane on wool',11)+line([45,66],[45,88])+T(137,59,'Catalyst',12)+line([137,66],[137,92])+T(316,28,'Gas',12)+line([312,35],[294,55]);
