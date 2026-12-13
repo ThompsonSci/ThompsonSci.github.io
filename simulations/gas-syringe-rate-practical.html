@@ -408,7 +408,7 @@ function drawParticleModel(time,stage,deltaMs=16.67) {
       if (time>=targetTime && !scene.reacted[i]) {
         scene.reacted[i]=true;
         pair.forEach(ion=>ion.consumed=true);
-        scene.gasBubbles.push({x:metal.x,y:metal.y-15,r:10+Math.random()*2,drift:(Math.random()-.5)*.3,alpha:1});
+        scene.gasBubbles.push({x:metal.x+(i%2?12:-12),y:metal.y-26,r:13+Math.random()*2,drift:(Math.random()-.5)*.3,alpha:1});
       }
     }
   }
@@ -462,13 +462,13 @@ function drawParticleModel(time,stage,deltaMs=16.67) {
     ctx.globalAlpha=bubble.alpha;
     ctx.beginPath();
     ctx.arc(bubble.x,bubble.y,bubble.r,0,Math.PI*2);
-    ctx.fillStyle="rgba(255,255,255,.96)";
-    ctx.strokeStyle="#4a94a9";
-    ctx.lineWidth=2.1;
+    ctx.fillStyle="#ffffff";
+    ctx.strokeStyle="#347f98";
+    ctx.lineWidth=2.6;
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle="#316a80";
-    ctx.font="700 9px system-ui, sans-serif";
+    ctx.fillStyle="#285c70";
+    ctx.font="750 12px system-ui, sans-serif";
     ctx.textAlign="center";
     ctx.textBaseline="middle";
     ctx.fillText("H₂",bubble.x,bubble.y);
