@@ -350,7 +350,7 @@ function drawCanvasIon(ion,label) {
   const hydrogen=ion.kind==="hydrogen";
   const chloride=ion.kind==="chloride";
   const magnesium=ion.kind==="magnesium";
-  ctx.globalAlpha=chloride?.46:magnesium?.52:1;
+  ctx.globalAlpha=chloride?.36:magnesium?.52:1;
   ctx.beginPath();
   ctx.arc(ion.x,ion.y,ion.r,0,Math.PI*2);
   ctx.fillStyle=hydrogen?"#fff4f2":magnesium?"#f4f1f7":"#edf3ff";
