@@ -60,7 +60,7 @@ let p=Math.min(1,elapsed/120)
 T=15+model.F/1.25*(1-Math.exp(-5*p))/(1-Math.exp(-5))
 if(p===1){T=model.target;mode=2;view();let h=T>17,k=T<13
 $('result').textContent=h?'TOO HOT':k?'TOO COLD':'EARTH-LIKE TEMPERATURE'
-$('feedback').textContent=h?'More infrared was absorbed and re-emitted towards the surface. Try replacing fossil energy or adding forests.':k?'The greenhouse effect was too weak for this target. Compare your settings with a warmer run.':onTarget()?'Spot on! At 15.00°C, energy in equals energy out. Can you match it with different settings?':'Energy in equals energy out at an Earth-like temperature. Can another design get closer to 15°C?'
+$('feedback').textContent=h?'More infrared was absorbed and re-emitted towards the surface. Try replacing fossil energy or adding forests.':k?'The greenhouse effect was too weak for this target. Compare your settings with a warmer run.':goldStar()?'Gold star! At 15.00°C, energy in equals energy out. Can you match it with different settings?':onTarget()?'Green tick! You’re within half a degree. Can you reach 15.00°C for a gold star?':'Energy in equals energy out at an Earth-like temperature. Can another design get closer to 15°C?'
 $('caption').textContent=h?'Warming can melt land ice, raise sea levels and increase drought risk.':k?'More ice has spread across the land and sea.':'Look for green land, open oceans and polar ice.'
 if(!runs)$('log').textContent=''
 $('count').textContent=++runs
@@ -165,7 +165,8 @@ for(let u=0;u<L*q-9;u++)g.lineTo(u,(red?6:4)*sin((u-t*42)*2*PI/(red?38:13))*min(
 g.strokeStyle=col;g.lineWidth=3;g.stroke();g.translate(L*q,0);path('M0 0L-13 -6V6Z',col);g.restore()}
 // Permanent residents, placed on land inside the coastal road.
 const homes=[[-44,-21,.83],[-13,-23,.69],[-105,-28,.53],[54,5,.68],[21,-58,.65],[-10,133,.66],[4,108,.65]]
-function onTarget(){return mode===2&&T.toFixed(2)==='15.00'}
+function onTarget(){return mode===2&&Math.abs(Number(T.toFixed(2))-15)<=.5}
+function goldStar(){return mode===2&&T.toFixed(2)==='15.00'}
 let celebration=null
 let collapseStart=null
 function residents(){
@@ -207,7 +208,12 @@ g.save();g.translate(-21,y)
 path('M0 4L-10 -29','#744124',4)
 box(-29,-49,37,32,'#123f39',5)
 box(-27,-47,33,28,'white',4)
-g.lineJoin='round';path('M-21 -33L-14 -26L0 -41','#00954b',6)
+g.lineJoin='round'
+if(goldStar()){
+const star='M-10.5 -46L-6.6 -37.5L3 -36.5L-4 -30L-2.2 -21L-10.5 -25.5L-18.8 -21L-17 -30L-24 -36.5L-14.4 -37.5Z'
+path(star,'#ffca16');path(star,'#985000',1.8)
+path('M-10.5 -43L-10.5 -32L-21 -36L-14 -36Z','#fff6a1')
+}else path('M-21 -33L-14 -26L0 -41','#00954b',6)
 dot(0,0,4,skin);g.restore()
 }else{arm(-7,-24,.3,12,coat,6);dot(-11,-13,3,skin)}
 let b=dead?.36:.17+min(1,lift*3)*(2.63+.65*w)
