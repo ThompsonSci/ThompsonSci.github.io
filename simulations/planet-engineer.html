@@ -1,0 +1,177 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Planet Engineer • The Climate Challenge</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 65% 48%,#123958,#08152d 54%,#060e20);color:#f4faff;font:16px/1.4 system-ui;margin:auto;max-width:1460px;padding:0 3%;min-height:100vh}header,nav,.row,main{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:16px 0;border-bottom:1px solid #ffffff22}strong{font-size:21px;letter-spacing:-.7px}small,b{color:#78ead3}small{font-weight:750;letter-spacing:1.6px}button,summary{cursor:pointer;color:inherit;font:bold 14px system-ui;background:#152742;border:1px solid #37506a;border-radius:12px;padding:10px 14px}button:hover,summary:hover{background:#29506b}h1{font-size:clamp(21px,2vw,32px);margin:6px 0}p{margin:6px 0 14px;color:#cedded}section{width:355px;flex:none;background:linear-gradient(130deg,#162a46ee,#0c1c34ee);border:1px solid #324965;border-radius:22px;padding:20px;box-shadow:0 14px 45px #0003}main{margin:14px auto}article{flex:1;text-align:center;min-width:0}canvas{display:block;margin:auto;width:100%;max-height:66vh;aspect-ratio:800/580;object-fit:contain}label{font-weight:650;display:block}em{font:13px system-ui;color:#bed1e3}input[type=range]{width:100%;accent-color:#60e2c8;margin:3px 0 11px;height:22px;cursor:pointer}#action{width:100%;background:#7cf0cf;color:#052839;font-size:17px;padding:15px;margin-top:14px}#meter,.track{background:#071529;height:10px;border-radius:8px;margin:8px 0 12px;overflow:hidden}i{display:block;background:#65e7ce;height:100%;border-radius:9px}#meter{background:linear-gradient(90deg,#80c4ff,#5fe3ba,#ffcf63,#fa8467);height:14px}#meter i{width:6px;background:white;box-shadow:0 0 0 2px #081528}#caption{font-size:18px;font-weight:650;min-height:2.8em}details{margin:10px 0}summary{display:list-item}footer{display:grid;grid-template-columns:1fr 1fr;gap:14px}#temp{font-size:40px;font-weight:800;letter-spacing:-2px}#tube{height:165px;background:#081730;width:27px;border:3px solid white;border-radius:20px;display:flex;align-items:end;position:relative;margin:10px 16px 25px}#tube:after{content:'';position:absolute;width:37px;height:37px;bottom:-16px;left:-11px;border:3px solid white;border-radius:50%;background:var(--ink)}#tube i{width:100%;background:var(--ink)}#read{flex:1}#log{max-height:210px;overflow:auto}nav label{font-size:14px}input{accent-color:#69efd4}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid gold}
+@media(max-height:800px){header{padding:7px 0}section{padding:14px}input[type=range]{margin:0 0 5px}main{margin:7px auto}canvas{max-height:65vh}}
+@media(max-width:840px){header,nav{flex-wrap:wrap;gap:7px}main{flex-direction:column-reverse}section,article{width:100%}canvas{max-height:43vh}footer{display:block}#caption{font-size:15px;min-height:auto}article{position:relative;top:0;background:#08162b;z-index:2}article h1{font-size:18px}article em{font-size:12px}}
+</style>
+<header><strong><b>◉</b> Planet Engineer</strong><nav><label><input type=checkbox id=quiet> Reduced motion</label><button id=pause>Pause</button><button id=reset>Reset</button></nav></header>
+<main><section><small id=phase>01 &nbsp; / &nbsp; DESIGN YOUR PLANET</small>
+<div id=design><p>Adjust the sliders, then test your world.</p><div id=sliders></div><div class=row>Greenhouse effect <b id=level></b></div><div id=meter><i id=pin></i></div><em id=delta></em></div>
+<div hidden id=test><h1 id=result></h1><div class=row><div id=tube><i id=mercury></i></div><div id=read>Average surface temperature<div id=temp></div><b id=trend></b></div></div>
+<div class=row>Energy absorbed <b>240</b></div><div class=track><i style="background:#ffdc70;width:92.3077%"></i></div>
+<div class=row>Escaping to space <b id=out></b></div><div class=track><i id=escape style="background:#ff8172"></i></div>
+<em>Rates in watts per square metre (W/m²)</em><p id=feedback></p><div id=progress><div class=track><i id=bar></i></div><div class=row><small id=percent></small><button id=fast>Speed up ×4</button></div></div></div>
+<button id=action>TEST MY PLANET</button></section>
+<article><small id=tag>THE CLIMATE CHALLENGE</small><h1>Can you create a planet with an average temperature of 15°C?</h1>
+<canvas width=1440 height=1044 id=sky aria-label="Miniature world showing the selected activities and atmosphere"></canvas>
+<div id=caption aria-live=polite></div><em id=legend></em></article></main>
+<footer><details><summary>Experiment history (<span id=count>0</span>)</summary><div id=log>Test a planet to record its settings here.</div></details>
+<details><summary>What’s in Earth’s atmosphere?</summary><p>Dry air is about 78% nitrogen, 21% oxygen and 1% other gases, mainly argon. Even tiny amounts of carbon dioxide and methane matter because they absorb infrared at particular wavelengths. Water vapour also absorbs infrared and varies with place and time.</p><p>Photosynthesis removes CO₂ as plants grow. Oceans absorb some CO₂. Burning fuels is exothermic and releases energy directly. The longer-lasting climate effect comes from extra CO₂ reducing infrared energy loss at a given temperature.</p></details></footer>
+<em>Hypothetical worlds • Each test projects 100 years of gas changes, then lets temperature settle. Landscapes are exaggerated. 13–17°C is a game target, not a climate safety limit.</em>
+<script>
+const $=id=>document.getElementById(id),names=['Forests','Industry','Transport','Cattle','Flooded rice fields','Renewable energy'],tips=['Trees take in CO₂ by photosynthesis','Fossil fuels release CO₂','Petrol and diesel release CO₂','Digestion releases CH₄','Microbes in wet soil release CH₄','Replaces fossil energy in industry'],initial=[2,9,8,8,7,2]
+let settings=initial.slice(),mode=0,elapsed=0,time=0,paused=false,speed=1,model,T=15,runs=0
+function climate(a){
+let [f,i,t,c,r,w]=a,C=400,M=1800,E=.05+1.7*i*(1-.09*w)+1.1*t,H=35+28*c+20*r,A,D
+for(let y=0;y<100;y++){
+ A=(.006+.002*f)*C;D=M/12;C+=E-A;M+=H-D
+}
+let F=5.35*Math.log(C/400)+.036*(Math.sqrt(M)-Math.sqrt(1800))
+return {E,H,A,D,C,M,F,target:15+F/1.25}}
+function update(){
+model=climate(settings)
+$('pin').style.marginLeft=Math.min(97,Math.max(0,(model.F+15)*3.55))+'%'
+$('level').textContent=model.F>5?'Strong':model.F< -4?'Weak':'Moderate'
+$('delta').textContent='After 100 years • CO₂ '+(model.C>=400?'↑':'↓')+'   CH₄ '+(model.M>=1800?'↑':'↓')+' compared with the start'
+}
+names.forEach((n,j)=>{
+let l=document.createElement('label')
+l.innerHTML='<span class=row>'+n+'<b>'+settings[j]+' / 10</b></span><em>'+tips[j]+'</em><input type=range min=0 max=10 value='+settings[j]+'>'
+l.querySelector('input').oninput=e=>{settings[j]=+e.target.value;l.querySelector('b').textContent=settings[j]+' / 10';update();$('caption').textContent=tips[j]}
+$('sliders').append(l)})
+const captions=['Short waves from the Sun reach the planet.','Some sunlight reflects back into space.','The surface absorbs the rest and warms.','The warm surface emits longer infrared waves.','Greenhouse gases absorb some infrared energy.','They emit infrared in all directions, including back down.','Some infrared escapes directly into space.','More greenhouse gases reduce energy loss at the same temperature.','A warmer surface emits more infrared.','Compare the two rates. Is the planet gaining or losing energy?','The smaller the difference, the slower the temperature changes.','At balance, energy still flows but temperature stays steady.']
+function view(){
+$('design').hidden=!!mode;$('test').hidden=!mode;$('action').hidden=mode===1;$('progress').hidden=mode!==1
+$('phase').textContent=['01  /  DESIGN YOUR PLANET','02  /  TEST IN PROGRESS','03  /  REVIEW YOUR PLANET'][mode]
+$('action').textContent=mode?'IMPROVE MY PLANET':'TEST MY PLANET'
+$('legend').textContent=mode?'Yellow • short solar waves      /      Red • longer infrared waves      /      Wavelengths exaggerated':'Wisps show invisible gases, not smoke. Oceans also absorb CO₂.'
+$('caption').textContent=mode?'':runs?'Change one setting. What do you predict?':'Watch where CO₂ and CH₄ enter and leave the air.'
+$('tag').textContent=mode===1?'ACCELERATED TIME • GAS LEVELS NOW FIXED':'THE CLIMATE CHALLENGE'
+$('result').textContent='';$('feedback').textContent='';$('fast').textContent='Speed up ×4'
+}
+function pauseIt(p){paused=p;$('pause').textContent=p?'Resume':'Pause'}
+$('pause').onclick=()=>pauseIt(!paused)
+$('quiet').checked=matchMedia('(prefers-reduced-motion: reduce)').matches
+$('fast').onclick=()=>{speed=speed===1?4:1;$('fast').textContent=speed===1?'Speed up ×4':'Normal speed'}
+$('action').onclick=()=>{mode=mode?0:1;elapsed=0;T=15;speed=1;pauseIt(false);view();if(mode)read()}
+$('reset').onclick=()=>{if(confirm('Restore the starting planet and clear experiment history?'))location.reload()}
+function read(){
+let p=Math.min(1,elapsed/120)
+T=15+model.F/1.25*(1-Math.exp(-5*p))/(1-Math.exp(-5))
+if(p===1){T=model.target;mode=2;view();let h=T>17,k=T<13
+$('result').textContent=h?'TOO HOT':k?'TOO COLD':'EARTH-LIKE TEMPERATURE'
+$('feedback').textContent=h?'More infrared was absorbed and re-emitted towards the surface. Try replacing fossil energy or adding forests.':k?'The greenhouse effect was too weak for this target. Compare your settings with a warmer run.':'Energy in equals energy out at an Earth-like temperature. Can another design get closer to 15°C?'
+$('caption').textContent=h?'Warming can melt land ice, raise sea levels and increase drought risk.':k?'More ice has spread across the land and sea.':'Look for green land, open oceans and polar ice.'
+if(!runs)$('log').textContent=''
+$('count').textContent=++runs
+let entry=document.createElement('p');entry.textContent='#'+runs+' • '+T.toFixed(2)+'°C — '+names.map((n,j)=>n+' '+settings[j]).join(', ');$('log').prepend(entry)
+}else{$('caption').textContent=captions[Math.floor(p*12)];$('percent').textContent=Math.floor(p*100)+'% COMPLETE';$('bar').style.width=p*100+'%'}
+let O=240+1.25*(T-15)-model.F
+$('temp').textContent=T.toFixed(2)+'°C';$('out').textContent=O.toFixed(2);$('escape').style.width=O/2.6+'%'
+$('trend').textContent=Math.abs(O-240)<.005?'Balanced':(O<240?'↑ Warming • +':'↓ Cooling • −')+Math.abs(O-240).toFixed(2)+' W/m²'
+$('mercury').style.height=(T/30*100)+'%';$('tube').style.setProperty('--ink',T<13?'#5cbcff':T>17?'#ff7557':'#55e3c2')
+}
+update();view()
+const g=$('sky').getContext('2d'),{sin,cos,PI,abs,max,min,sqrt}=Math
+let seed=71,rand=()=> (seed=seed*16807%2147483647)/2147483647,stars=Array.from({length:235},()=>[rand()*800-400,rand()*580-290,rand()*1.3])
+const noise=Array.from({length:65536},rand),mix=(a,b,x)=>a+(b-a)*x
+function N(x,y){let i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,k=(a,b)=>noise[(a+256*b)&65535];return mix(mix(k(i,j),k(i+1,j),u),mix(k(i,j+1),k(i+1,j+1),u),v)}
+const globe=document.createElement('canvas');globe.width=globe.height=480
+let gc=globe.getContext('2d'),pixels=gc.createImageData(480,480),terrain=[],lastT
+for(let i=0;i<480*480;i++){
+let x=(i%480-240)/240,y=(Math.floor(i/480)-240)/240,z=sqrt(1-x*x-y*y)
+if(!z)continue
+let a=Math.atan2(x,z)*3+14.4,b=Math.asin(y)*3+21,h=-.103
+for(let s=1;s<=128;s*=2)h+=(N(a*s,b*s)-.5)/s**.81
+terrain.push([i*4,h,abs(y)+h*.17+.06*N(a*6,b*6),.71+.39*z-.24*x-.19*y+rand()*.07,N(a*2,b*2)])}
+function paint(){
+if(abs(lastT-T)<.09&&mode===1||lastT===T)return;lastT=T
+let hot=max(0,(T-16)/7),cold=max(0,(14-T)/9),d=pixels.data
+for(let [i,h,lat,l,n] of terrain){
+let ice=min(1,max(0,(lat-.78+.52*cold-.38*hot)*18)),dry=min(1,max(0,(hot+n*.4-.27)*1.6)),land=h>.025
+let [r,b,c]=land?[mix(45+130*h,222,dry),mix(149+85*h,155+65*h,dry),mix(87-65*h,71,dry)]:h>0?[244,222,154]:h>-.04?[52,207,205]:[10,135+115*h,190+95*h]
+d[i]=mix(r,205+30*n,ice)*l;d[i+1]=mix(b,238,ice)*l;d[i+2]=mix(c,255,ice)*l;d[i+3]=255}
+gc.putImageData(pixels,0,0)}
+function dot(x,y,r,c,ry=r){g.fillStyle=c;g.beginPath();g.ellipse(x,y,r,ry,0,0,7);g.fill()}
+function box(x,y,w,h,c,r=0){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function path(d,c,w=0){let p=new Path2D(d);if(w){g.strokeStyle=c;g.lineWidth=w;g.stroke(p)}else{g.fillStyle=c;g.fill(p)}}
+function radial(r,c){let a=g.createRadialGradient(0,0,0,0,0,r);c.forEach(([x,v])=>a.addColorStop(x,v));return a}
+let t=0
+function place(deg,fn,r=161){g.save();g.rotate(deg*PI/180);g.translate(0,-r);fn();g.restore()}
+function puff(x,y,rate,gas,inward=false,id=0){
+if(!rate||mode===1)return
+for(let j=0;j<3;j++){
+let u=(t*rate+j/3+id*.317)%1,v=inward?1-u:u
+g.save();g.translate(x+sin(u*4+id)*9,y-v*64);g.globalAlpha=.88*sin(u*PI)
+let r=6+v*14;dot(0,0,r,radial(r,[[0,gas==='CH₄'?'#ffc078cc':'#dcffffbd'],[1,'#ffffff00']]))
+if(j===1 && !mode && id%3===0 && u>.36){g.rotate(-Math.atan2(g.getTransform().b,g.getTransform().a));g.fillStyle='white';g.font='bold 14px system-ui';g.textAlign='center';g.fillText(gas,0,4)}
+g.restore()}}
+function tree(j){
+g.save();g.scale(.68+.25*sin(j*5),.68+.25*sin(j*5));box(-3,-26,6,29,'#653f32')
+for(let y=0;y<3;y++){g.translate(0,-10);path('M0 -27L-16 2Q0 8 16 2Z',T>19?'#955929':'#094e48');path('M0 -27L-16 2L-3 -1L0 2Z','hsl('+max(37,151-max(0,T-16)*20)+' 56% 51%)');g.globalAlpha=min(1,max(0,(14-T)/6));path('M0 -27L-11 -7L-3 -11L2 -6L9 -10Z','#fff');g.globalAlpha=1}
+g.restore()}
+function mill(){
+path('M-4 1L-1 -50H2L4 1','#c1e4ef');g.translate(0,-49);g.rotate(t*1.6)
+for(let j=0;j<3;j++){g.rotate(2*PI/3);path('M0 0Q-6 -12 1 -25L2 -7Z','white')}dot(0,0,4,'#458aa0')}
+function factory(j){
+box(-14,-36,9,35,'#913d3e');for(let k=0;k<2;k++)box(-14,-34+10*k,9,5,'#fff0ca')
+path('M-19 1V-18L-4 -11V-21L12 -14V1Z','#d56744');path('M12 -14L20 -10V1H12Z','#743c46')
+for(let k=0;k<4;k++)box(-16+7*k,-9,4,6,'#ffe58d')
+puff(-10,-38,modelRate(),'CO₂',false,j)}
+function modelRate(){return (.23+.06*settings[1])*(1-.09*settings[5])}
+function cow(j){
+for(let x of [-10,-6,6,10])box(x,-9,3,11,'#493738',1)
+box(-14,-20,27,15,'#fff7dd',6);dot(-6,-15,6,'#382f39');dot(5,-10,4,'#382f39');dot(14,-20,10,'#473435',3);box(8,-22,12,14,'#fff6dd',4);dot(14,-11,7,'#ef9a85',4);for(let x of [11,17])dot(x,-17,1.3,'#171527')
+puff(16,-18,.23+.025*settings[3],'CH₄',false,j)}
+function rice(j){
+box(-17,-10,34,13,'#c8ae51',4);box(-16,-10,32,8,'#70d5cf',3)
+for(let x=-13;x<=13;x+=6){g.save();g.translate(x,-5);path('M0 0Q-1 -8 -5 -10L0 -6L2 -15L2 -6L6 -10L1 0','#bfe747');g.restore()}
+puff(0,-19,.2+.03*settings[4],'CH₄',false,j)}
+function world(){
+paint();dot(0,0,242,radial(242,[[0,'#2974a5'],[.65,'#72dffe'],[.74,'#3da7da77'],[1,'#378ccc00']]))
+g.drawImage(globe,-162,-162,324,324)
+dot(0,0,162,radial(162,[[0,'#ffffff00'],[.86,'#ffffff00'],[.99,'#affaff66'],[1,'#ffffffaa']]))
+for(let j=0;j<110;j++){
+let x=stars[j][0]*.4,y=stars[j][1]*.54
+if(x*x+y*y<22000&&pixels.data[4*(Math.floor(240+y*1.48)*480+Math.floor(240+x*1.48))]<50)dot(x+4*sin(t+j),y,4,'#abffff99',.8)}
+let [f,i,v,c,r,w]=settings
+place(-14,()=>{path('M-44 3L-9 -52H7L40 4Z','#706478');path('M-44 3L-9 -52L-2 -42L-17 -8Z','#a68d87');path('M-9 -52H7L16 -33L5 -41L2 -31L-2 -46Z','#ff8961');if(t%24<4)puff(0,-52,.34,'CO₂')})
+for(let j=0;j<4;j++)place(7+j*10,()=>{g.scale(.7+.28*sin(j*2),.7+.28*sin(j*2));path('M-38 2L0 -62L37 2Z','#8099aa');path('M0 -62L37 2L5 -9Z','#395571');path('M-20 -29L0 -62L20 -29L4 -39L0 -28L-6 -40Z','#eafcff')})
+for(let j=0;j<f*4;j++)place(-26-(j*17%52)-Math.floor(j/4)*1.4,()=>{tree(j);if(j%8===0)puff(0,-31,.18+.04*f,'CO₂',true,j)},161-j%3*7)
+for(let j=0;j<Math.ceil(i/2);j++)place(49+j*14,()=>{g.scale(.88+i*.018,.88+i*.018);factory(j)})
+for(let j=0;j<Math.ceil(w/2);j++)place(-89-j*15,()=>{g.scale(.78+w*.022,.78+w*.022);mill()})
+for(let j=0;j<Math.ceil(c/2);j++)place(122+j*12,()=>{g.scale(.82+c*.018,.82+c*.018);cow(j)})
+for(let j=0;j<Math.ceil(r/2);j++)place(184+j*11,()=>{g.scale(.82+r*.018,.82+r*.018);rice(j)})
+place(110,()=>puff(0,5,.31,'CO₂',true,4))
+if(v){g.beginPath();g.arc(0,0,148,0,7);g.strokeStyle='#344563';g.lineWidth=8;g.stroke();g.setLineDash([7,6]);g.strokeStyle='#ffdca5';g.lineWidth=1;g.stroke();g.setLineDash([])}
+for(let j=0;j<v;j++)place(t*13+j*360/v,()=>{box(-12,-8,24,8,j%2?'#ffc045':'#ff6356',3);box(-7,-13,14,7,'#fff8da',3);box(-5,-12,10,5,'#305573',1);for(let x of [-7,7])dot(x,0,3,'#141f33');g.rotate(-PI/2);puff(4,-12,.65,'CO₂',false,j)},148)}
+function wave(x,y,X,Y,red,start=0){
+let L=Math.hypot(X-x,Y-y),q=$('quiet').checked?1:min(1,max(0,(elapsed-start)/2)),col=red?'#ff7166':'#ffdf64'
+if(!q)return
+g.save();g.translate(x,y);g.rotate(Math.atan2(Y-y,X-x));g.beginPath()
+for(let u=0;u<L*q-9;u++)g.lineTo(u,(red?6:4)*sin((u-t*42)*2*PI/(red?38:13))*min(1,u/10,(L*q-9-u)/10))
+g.strokeStyle=col;g.lineWidth=3;g.stroke();g.translate(L*q,0);path('M0 0L-13 -6V6Z',col);g.restore()}
+function radiation(){
+g.save();g.translate(-323,-160);dot(0,0,92,radial(92,[[0,'#fffdea'],[.38,'#ffce50'],[.4,'#ffbb4277'],[1,'#ffb02000']]));g.restore()
+wave(-291,-157,-140,-82,false);wave(-299,-124,-158,-36,false)
+if(elapsed>=10)wave(-140,-82,-282,-247,false,10)
+if(elapsed>=30){
+wave(150,-61,350,-192,true,30)
+for(let j=0;j<3;j++){
+let y=12+j*47,x=sqrt(162**2-y*y),Y=y*1.55
+let absorb=elapsed>=40&&j<Math.max(1,Math.min(3,Math.round(2+model.F/6)))
+wave(x,y,absorb?224:355,absorb?Y:Y*1.33,true,32+j*2)
+if(absorb){g.save();g.translate(224,Y);dot(0,0,24,radial(24,[[0,'#ffd9ab'],[1,'#ff6b4700']]));g.restore()
+if(elapsed>=50){wave(233,Y-5,350,Y-31,true,50);let z=y+30;wave(215,Y+9,sqrt(162**2-z*z),z,true,51)}}
+}}}
+let last=performance.now()
+function frame(now){
+requestAnimationFrame(frame)
+let dt=(now-last)/1000;if(dt<.03)return;last=now
+if(!paused){if(!$('quiet').checked)t+=min(.1,dt);if(mode===1){elapsed+=dt*speed;read()}}
+g.setTransform(1.8,0,0,1.8,720,522);g.clearRect(-400,-290,800,580)
+for(let [x,y,r] of stars)dot(x,y,r,'#cbebff99')
+let scale=mode===1?1.09:1.055;g.scale(scale,scale);world();if(mode===1)radiation()
+}
+requestAnimationFrame(frame)
+</script></html>
