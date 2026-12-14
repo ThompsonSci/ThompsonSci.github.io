@@ -51,7 +51,7 @@ $('result').textContent='';$('feedback').textContent='';$('fast').textContent='S
 }
 function pauseIt(p){paused=p;$('pause').textContent=p?'Resume':'Pause'}
 $('pause').onclick=()=>pauseIt(!paused)
-$('quiet').checked=matchMedia('(prefers-reduced-motion: reduce)').matches
+$('quiet').checked=false
 $('fast').onclick=()=>{speed=speed===1?2:1;$('fast').textContent=speed===1?'Speed up ×2':'Normal speed'}
 $('action').onclick=()=>{mode=mode?0:1;elapsed=0;T=15;speed=1;pauseIt(false);view();collapseStart=null;if(mode)read()}
 $('reset').onclick=()=>{if(confirm('Restore the starting planet and clear experiment history?'))location.reload()}
