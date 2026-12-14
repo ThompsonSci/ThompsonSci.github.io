@@ -66,7 +66,7 @@ if(!runs)$('log').textContent=''
 $('count').textContent=++runs
 let entry=document.createElement('p');entry.textContent='#'+runs+' • '+T.toFixed(2)+'°C — '+names.map((n,j)=>n+' '+settings[j]).join(', ');$('log').prepend(entry)
 }else{$('caption').textContent=captions[Math.floor(p*12)];$('percent').textContent=Math.floor(p*100)+'% COMPLETE';$('bar').style.width=p*100+'%'}
-if(T>=23)$('caption').textContent='Cartoon reaction only • 23°C global average is not a human survival limit.'
+if(T>=23||T<=5)$('caption').textContent='Cartoon reaction only • A global average is not a human survival limit.'
 let O=240+1.25*(T-15)-model.F
 $('temp').textContent=T.toFixed(2)+'°C';$('out').textContent=O.toFixed(2);$('escape').style.width=O/2.6+'%'
 $('trend').textContent=Math.abs(O-240)<.005?'Balanced':(O<240?'↑ Warming • +':'↓ Cooling • −')+Math.abs(O-240).toFixed(2)+' W/m²'
@@ -167,7 +167,7 @@ g.strokeStyle=col;g.lineWidth=3;g.stroke();g.translate(L*q,0);path('M0 0L-13 -6V
 const homes=[[-44,-21,.83],[-13,-23,.69],[-105,-28,.53],[54,5,.68],[21,-58,.65],[-10,133,.66],[4,108,.65]]
 let collapseStart=null
 function residents(){
-if(T<23||!mode)collapseStart=null
+if((T<23&&T>5)||!mode)collapseStart=null
 else if(collapseStart===null)collapseStart=t
 
 homes.forEach(([x,y,size],k)=>{
@@ -180,11 +180,13 @@ if(k!==0||collapseStart===null)dot(0,0,15,'#08223d55',3.4)
 function arm(x,y,b,len,c,width){g.save();g.translate(x,y);g.rotate(b);path('M0 0V'+len,c,width);g.restore()}
 function eyes(x,y){for(let q of [-3,3])dot(x+q,y,1.25,ink)}
 if(k===0){
-const dead=collapseStart!==null,age=dead?($('quiet').checked?3:t-collapseStart):0
+const cold=T<=5,frozen=cold&&collapseStart!==null,clock=collapseStart!==null?($('quiet').checked?3:t-collapseStart):0
+const age=max(0,clock-(cold?.85:0)),dead=collapseStart!==null&&(!cold||clock>=.85)
 const fall=min(1,max(0,(age-.35)/.65)),flop=fall*fall
-if(dead)dot(-22*flop,0,15+10*flop,'#08223d55',3.4)
-const skin=dead?'#ffac80':'#ffca90',hair='#452432',coat='#eb4227'
+if(collapseStart!==null)dot(-22*flop,0,15+10*flop,'#08223d55',3.4)
+const skin=frozen?'#9deaff':dead?'#ffac80':'#ffca90',hair='#452432',coat=frozen?'#4278be':'#eb4227'
 g.save()
+if(frozen&&clock<.85)g.translate(2*sin(clock*55),-abs(sin(clock*29))*2)
 g.translate(-4*flop,-10*flop-5*sin(PI*min(1,age/.35)))
 g.rotate(-PI*.5*flop+.13*sin(PI*fall*2))
 for(let side of [-1,1]){
@@ -214,7 +216,7 @@ g.restore()}
 if(dead){path('M-3 6Q0 4 4 6',ink,1.6);box(1,5,3,4,'#ef6376',1.5)}
 else{path('M-4 4Q0 6 4 4Q0 12 -4 4',hair);path('M-2 5H2',cream,1)}
 g.restore();g.restore()
-if(dead&&age<1.6){g.save();g.globalAlpha=1-age/1.6;for(let n of [-1,0,1]){g.save();g.translate(-10+n*15,-50-age*12+abs(n)*6);g.rotate(n*age*3);path('M0 -6L2 -2L6 0L2 2L0 6L-2 2L-6 0L-2 -2Z','#ffec71');g.restore()}g.restore()}
+if(dead&&age<1.6){g.save();g.globalAlpha=1-age/1.6;for(let n of [-1,0,1]){g.save();g.translate(-10+n*15,-50-age*12+abs(n)*6);g.rotate(n*age*3);if(cold)path('M0 -6V6M-5 -3L5 3M-5 3L5 -3','#eefeff',2);else path('M0 -6L2 -2L6 0L2 2L0 6L-2 2L-6 0L-2 -2Z','#ffec71');g.restore()}g.restore()}
 }else if(k===1){
 arm(-9,-10,1.25+lift*(.95+.55*sin(a*4)),13,gold,5);box(-13,-17,24,13,gold,6)
 for(let x of [-9,6])box(x,-9,5,8,cream,2)
