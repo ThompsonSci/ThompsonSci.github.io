@@ -10,7 +10,7 @@
 <div hidden id=test><h1 id=result></h1><div class=row><div id=tube><i id=mercury></i></div><div id=read>Average surface temperature<div id=temp></div><b id=trend></b></div></div>
 <div class=row>Energy absorbed <b>240</b></div><div class=track><i style="background:#ffdc70;width:92.3077%"></i></div>
 <div class=row>Escaping to space <b id=out></b></div><div class=track><i id=escape style="background:#ff8172"></i></div>
-<em>Rates in watts per square metre (W/m²)</em><p id=feedback></p><div id=progress><div class=track><i id=bar></i></div><div class=row><small id=percent></small><button id=fast>Speed up ×4</button></div></div></div>
+<em>Rates in watts per square metre (W/m²)</em><p id=feedback></p><div id=progress><div class=track><i id=bar></i></div><div class=row><small id=percent></small><button id=fast>Speed up ×2</button></div></div></div>
 <button id=action>TEST MY PLANET</button></section>
 <article><small id=tag>THE CLIMATE CHALLENGE</small><h1>Can you create a planet with an average temperature of 15°C?</h1>
 <canvas width=1440 height=1044 id=sky aria-label="Miniature world showing the selected activities and atmosphere"></canvas>
@@ -47,12 +47,12 @@ $('action').textContent=mode?'IMPROVE MY PLANET':'TEST MY PLANET'
 $('legend').textContent=mode?'Yellow • short solar waves      /      Red • longer infrared waves      /      Wavelengths exaggerated':'Wisps show invisible gases, not smoke. Oceans also absorb CO₂.'
 $('caption').textContent=mode?'':runs?'Change one setting. What do you predict?':'Watch where CO₂ and CH₄ enter and leave the air.'
 $('tag').textContent=mode===1?'ACCELERATED TIME • GAS LEVELS NOW FIXED':'THE CLIMATE CHALLENGE'
-$('result').textContent='';$('feedback').textContent='';$('fast').textContent='Speed up ×4'
+$('result').textContent='';$('feedback').textContent='';$('fast').textContent='Speed up ×2'
 }
 function pauseIt(p){paused=p;$('pause').textContent=p?'Resume':'Pause'}
 $('pause').onclick=()=>pauseIt(!paused)
 $('quiet').checked=matchMedia('(prefers-reduced-motion: reduce)').matches
-$('fast').onclick=()=>{speed=speed===1?4:1;$('fast').textContent=speed===1?'Speed up ×4':'Normal speed'}
+$('fast').onclick=()=>{speed=speed===1?2:1;$('fast').textContent=speed===1?'Speed up ×2':'Normal speed'}
 $('action').onclick=()=>{mode=mode?0:1;elapsed=0;T=15;speed=1;pauseIt(false);view();if(mode)read()}
 $('reset').onclick=()=>{if(confirm('Restore the starting planet and clear experiment history?'))location.reload()}
 function read(){
@@ -99,11 +99,12 @@ function radial(r,c){let a=g.createRadialGradient(0,0,0,0,0,r);c.forEach(([x,v])
 let t=0
 function place(deg,fn,r=161){g.save();g.rotate(deg*PI/180);g.translate(0,-r);fn();g.restore()}
 function puff(x,y,rate,gas,inward=false,id=0){
-if(!rate||mode===1)return
-for(let j=0;j<3;j++){
+if(!rate)return
+const testing=mode===1
+for(let j=0;j<(testing?2:3);j++){
 let u=(t*rate+j/3+id*.317)%1,v=inward?1-u:u
-g.save();g.translate(x+sin(u*4+id)*9,y-v*64);g.globalAlpha=.88*sin(u*PI)
-let r=6+v*14;dot(0,0,r,radial(r,[[0,gas==='CH₄'?'#ffc078cc':'#dcffffbd'],[1,'#ffffff00']]))
+g.save();g.translate(x+sin(u*4+id)*9,y-v*(testing?36:64));g.globalAlpha=.88*sin(u*PI)
+let r=testing?5+v*9:6+v*14;dot(0,0,r,radial(r,[[0,gas==='CH₄'?'#ffc078cc':'#dcffffbd'],[1,'#ffffff00']]))
 if(j===1 && !mode && id%3===0 && u>.36){g.rotate(-Math.atan2(g.getTransform().b,g.getTransform().a));g.fillStyle='white';g.font='bold 14px system-ui';g.textAlign='center';g.fillText(gas,0,4)}
 g.restore()}}
 function tree(j){
@@ -116,16 +117,26 @@ for(let j=0;j<3;j++){g.rotate(2*PI/3);path('M0 0Q-6 -12 1 -25L2 -7Z','white')}do
 function factory(j){
 box(-14,-36,9,35,'#913d3e');for(let k=0;k<2;k++)box(-14,-34+10*k,9,5,'#fff0ca')
 path('M-19 1V-18L-4 -11V-21L12 -14V1Z','#d56744');path('M12 -14L20 -10V1H12Z','#743c46')
-for(let k=0;k<4;k++)box(-16+7*k,-9,4,6,'#ffe58d')
+for(let k=0;k<4;k++)box(-16+7*k,-9,4,6,mode===1&&sin(t*3+j*2+k)<-.28?'#733a40':'#ffe58d')
+if(mode===1){
+let spin=t*(2+modelRate()*5)+j
+g.save();g.translate(15,-6);g.rotate(spin);dot(0,0,5,'#43293c')
+for(let k=0;k<4;k++){g.rotate(PI/2);box(-1,0,2,4,'#f6c580',1)}g.restore()
+box(-16,-38,13,3,'#592e44',1);dot(-10,-38,4,'#ffcf71',1.4+sin(spin))
+}
 puff(-10,-38,modelRate(),'CO₂',false,j)}
 function modelRate(){return (.23+.06*settings[1])*(1-.09*settings[5])}
 function cow(j){
+let phase=t*2.3+j*2.7,live=mode===1&&!$('quiet').checked
+let dip=live?(.5+.5*sin(phase))**3:0
+g.save();g.translate(-12,-17);g.rotate(live?.65+.55*sin(phase*2):.4);path('M0 0Q-3 4 0 11','#fff2cc',1.6);dot(0,11,1.7,'#402637',3);g.restore()
 for(let x of [-10,-6,6,10])box(x,-9,3,11,'#493738',1)
-box(-14,-20,27,15,'#fff7dd',6);dot(-6,-15,6,'#382f39');dot(5,-10,4,'#382f39');dot(14,-20,10,'#473435',3);box(8,-22,12,14,'#fff6dd',4);dot(14,-11,7,'#ef9a85',4);for(let x of [11,17])dot(x,-17,1.3,'#171527')
-puff(16,-18,.23+.025*settings[3],'CH₄',false,j)}
+box(-14,-20,27,15,'#fff7dd',6);dot(-6,-15,6,'#382f39');dot(5,-10,4,'#382f39');g.save();g.translate(9,-13);g.rotate(dip*.45);g.translate(-9,-13*dip+13+dip*18);dot(14,-20,10,'#473435',3);box(8,-22,12,14,'#fff6dd',4);dot(14,-11,7,'#ef9a85',4);for(let x of [11,17])dot(x,-17,1.3,'#171527')
+g.restore()
+puff(17,-10+dip*7,.23+.025*settings[3],'CH₄',false,j)}
 function rice(j){
 box(-17,-10,34,13,'#c8ae51',4);box(-16,-10,32,8,'#70d5cf',3)
-for(let x=-13;x<=13;x+=6){g.save();g.translate(x,-5);path('M0 0Q-1 -8 -5 -10L0 -6L2 -15L2 -6L6 -10L1 0','#bfe747');g.restore()}
+for(let x=-13;x<=13;x+=6){g.save();g.translate(x,-5);if(mode===1)g.rotate(.17*sin(t*3+x+j));path('M0 0Q-1 -8 -5 -10L0 -6L2 -15L2 -6L6 -10L1 0','#bfe747');g.restore()}
 puff(0,-19,.2+.03*settings[4],'CH₄',false,j)}
 function world(){
 paint();dot(0,0,242,radial(242,[[0,'#2974a5'],[.65,'#72dffe'],[.74,'#3da7da77'],[1,'#378ccc00']]))
@@ -137,7 +148,7 @@ if(x*x+y*y<22000&&pixels.data[4*(Math.floor(240+y*1.48)*480+Math.floor(240+x*1.4
 let [f,i,v,c,r,w]=settings
 place(-14,()=>{path('M-44 3L-9 -52H7L40 4Z','#706478');path('M-44 3L-9 -52L-2 -42L-17 -8Z','#a68d87');path('M-9 -52H7L16 -33L5 -41L2 -31L-2 -46Z','#ff8961');if(t%24<4)puff(0,-52,.34,'CO₂')})
 for(let j=0;j<4;j++)place(7+j*10,()=>{g.scale(.7+.28*sin(j*2),.7+.28*sin(j*2));path('M-38 2L0 -62L37 2Z','#8099aa');path('M0 -62L37 2L5 -9Z','#395571');path('M-20 -29L0 -62L20 -29L4 -39L0 -28L-6 -40Z','#eafcff')})
-for(let j=0;j<f*4;j++)place(-26-(j*17%52)-Math.floor(j/4)*1.4,()=>{tree(j);if(j%8===0)puff(0,-31,.18+.04*f,'CO₂',true,j)},161-j%3*7)
+for(let j=0;j<f*4;j++)place(-26-(j*17%52)-Math.floor(j/4)*1.4,()=>{if(mode===1)g.rotate(.055*sin(t*2+j));tree(j);if(j%8===0)puff(0,-31,.18+.04*f,'CO₂',true,j)},161-j%3*7)
 for(let j=0;j<Math.ceil(i/2);j++)place(49+j*14,()=>{g.scale(.88+i*.018,.88+i*.018);factory(j)})
 for(let j=0;j<Math.ceil(w/2);j++)place(-89-j*15,()=>{g.scale(.78+w*.022,.78+w*.022);mill()})
 for(let j=0;j<Math.ceil(c/2);j++)place(122+j*12,()=>{g.scale(.82+c*.018,.82+c*.018);cow(j)})
@@ -151,27 +162,63 @@ if(!q)return
 g.save();g.translate(x,y);g.rotate(Math.atan2(Y-y,X-x));g.beginPath()
 for(let u=0;u<L*q-9;u++)g.lineTo(u,(red?6:4)*sin((u-t*42)*2*PI/(red?38:13))*min(1,u/10,(L*q-9-u)/10))
 g.strokeStyle=col;g.lineWidth=3;g.stroke();g.translate(L*q,0);path('M0 0L-13 -6V6Z',col);g.restore()}
+function visitors(){
+if($('quiet').checked)return
+const slot=elapsed*7/120,k=Math.floor(slot),p=slot-k,a=PI*p*2,w=sin(3*a),ink='#19273f',cream='#fff4dc',gold='#ed953e'
+g.save();g.translate(46,-202);g.scale(1.18,1.18);g.globalAlpha=min(1,p*9,(1-p)*9)
+g.lineCap='round'
+function arm(x,y,b,len,c,width){g.save();g.translate(x,y);g.rotate(b);path('M0 0V'+len,c,width);g.restore()}
+function eyes(x,y){for(let q of [-3,3])dot(x+q,y,1.25,ink)}
+if(k!==2&&k!==6){dot(0,0,23,'#7799b3',4);dot(0,-2,23,'#effbff',3)}
+if(k===0){
+for(let x of [-4,4]){box(x-2,-14,5,13,ink,2);box(x-3,-5,8,4,'#563544',2)}
+box(-8,-27,16,17,'#f55e37',5);arm(-6,-23,.35,11,'#ee492e',5)
+arm(6,-23,-1,9,'#ff6735',5)
+let b=2.9+.65*w;arm(14,-18,b,11,'#ff6930',5);dot(14-11*sin(b),-18+11*cos(b),3.6,'#ffcf94')
+dot(0,-32,8,'#ffcf94');eyes(0,-33);path('M-3 -29Q0 -26 3 -29',ink,1.3)
+box(-9,-43,18,8,'#12bfbe',4);box(-10,-38,21,3,'#087683',1);dot(0,-44,3,cream)
+}else if(k===1){
+arm(-9,-10,2.2+.55*sin(a*6),13,gold,5);box(-13,-17,24,13,gold,6)
+for(let x of [-9,6])box(x,-9,5,8,cream,2)
+g.translate(5,-21);g.rotate(.36*sin(a*2))
+for(let x of [-9,9])dot(x,0,4,'#803e25',8)
+dot(0,0,9,gold);g.translate(3*sin(a*2),0);eyes(0,-2);dot(0,4,6,cream,4);dot(0,2,2.5,ink);box(-2,6,4,4,'#ff8592',2)
+}else if(k===2){
+g.translate(-88+180*p,-19+13*w);g.rotate(.35*cos(a*3))
+for(let x of [-1,1]){g.save();g.scale(x*(.3+.7*abs(sin(6*a))),1);dot(8,-5,9,ink,11);dot(7,6,7,ink);dot(8,-5,7,'#ffa528',8);dot(7,6,5,'#ff6040');dot(11,-9,2,cream);g.restore()}dot(0,0,2,ink,8)
+}else if(k===3){
+g.translate(-14+28*p,-abs(w)*15);dot(-9,-8,5,cream);dot(0,-9,9,'#d7d9ed');dot(5,-17,8,cream)
+for(let x of [1,8]){arm(x,-21,3+.22*w,12,cream,5);arm(x,-22,3+.22*w,9,'#f7989a',2)}eyes(6,-18);dot(7,-14,2,'#eb8493')
+}else if(k===4){
+g.translate(0,-3+2*w);arm(-5,-10,1+.3*w,14,'#116aac',6);dot(0,-10,11,'#159ddd');dot(1,-7,7,cream,6);dot(5,-19,8,'#35c4f7');dot(8,-21,2,ink);path('M12 -20L20 -17L12 -16Z',gold);arm(-3,-10,1.7+w,12,'#075c9c',7)
+}else if(k===5){
+g.rotate(.22*w);for(let x of [-5,5]){dot(x,-3,5,gold,3);arm(x,-19,-Math.sign(x)*(1.3+w*.75),14,ink,6)}
+dot(0,-17,11,ink,16);dot(0,-14,8,cream,11);dot(0,-26,10,ink);for(let x of [-4,4])dot(x,-26,4,cream,5);eyes(0,-26);path('M-4 -23H4L0 -19Z',gold)
+}else{
+g.translate(-42+135*p,30-38*p+3*sin(a*2));path('M-8 -16L-4 -4H4L8 -16',cream,1.4);box(-5,-6,10,8,'#b56b3c',2);dot(0,-27,16,'#ff573c',18);dot(0,-27,10,'#ffdd76',18);dot(0,-27,4,'#ed4635',18)
+}
+g.restore()}
 function radiation(){
 g.save();g.translate(-323,-160);dot(0,0,92,radial(92,[[0,'#fffdea'],[.38,'#ffce50'],[.4,'#ffbb4277'],[1,'#ffb02000']]));g.restore()
 wave(-291,-157,-140,-82,false);wave(-299,-124,-158,-36,false)
 if(elapsed>=10)wave(-140,-82,-282,-247,false,10)
 if(elapsed>=30){
-wave(150,-61,350,-192,true,30)
+wave(188,-76,350,-192,true,30)
 for(let j=0;j<3;j++){
-let y=12+j*47,x=sqrt(162**2-y*y),Y=y*1.55
+let y=12+j*47,x=sqrt(205**2-y*y),Y=y*1.55
 let absorb=elapsed>=40&&j<Math.max(1,Math.min(3,Math.round(2+model.F/6)))
-wave(x,y,absorb?224:355,absorb?Y:Y*1.33,true,32+j*2)
-if(absorb){g.save();g.translate(224,Y);dot(0,0,24,radial(24,[[0,'#ffd9ab'],[1,'#ff6b4700']]));g.restore()
-if(elapsed>=50){wave(233,Y-5,350,Y-31,true,50);let z=y+30;wave(215,Y+9,sqrt(162**2-z*z),z,true,51)}}
+wave(x,y,absorb?249:355,absorb?Y:Y*1.33,true,32+j*2)
+if(absorb){g.save();g.translate(249,Y);dot(0,0,24,radial(24,[[0,'#ffd9ab'],[1,'#ff6b4700']]));g.restore()
+if(elapsed>=50){wave(258,Y-5,350,Y-31,true,50);let z=y+30;wave(240,Y+9,sqrt(199**2-z*z),z,true,51)}}
 }}}
 let last=performance.now()
 function frame(now){
 requestAnimationFrame(frame)
 let dt=(now-last)/1000;if(dt<.03)return;last=now
-if(!paused){if(!$('quiet').checked)t+=min(.1,dt);if(mode===1){elapsed+=dt*speed;read()}}
+if(!paused){if(!$('quiet').checked)t+=min(.25,dt);if(mode===1){elapsed+=dt*4*speed;read()}}
 g.setTransform(1.8,0,0,1.8,720,522);g.clearRect(-400,-290,800,580)
 for(let [x,y,r] of stars)dot(x,y,r,'#cbebff99')
-let scale=mode===1?1.09:1.055;g.scale(scale,scale);world();if(mode===1)radiation()
+let scale=mode===1?1.09:1.055;g.scale(scale,scale);world();if(mode===1){radiation();visitors()}
 }
 requestAnimationFrame(frame)
 </script></html>
