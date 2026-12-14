@@ -9,8 +9,12 @@
 @media(max-width:800px){.shell{padding:14px}.workspace{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--line)}.testlist{grid-template-columns:repeat(2,minmax(0,1fr))}.visual{min-height:330px}.lower{grid-template-columns:1fr}.observation{min-width:0;text-align:left}.cardhead{padding:17px}.side{padding:16px}.hero{padding:21px}}
 @media(max-width:480px){.course{display:none}.topline{margin-bottom:13px}.modebar{width:100%}.mode{flex:1;padding:10px 6px;font-size:13px}.testlist{grid-template-columns:1fr 1fr}.picktext{font-size:11.5px}.testpick{padding:8px}.visual{min-height:285px;padding:14px}.visual-top{left:14px;right:14px;top:12px}.state{font-size:10px}.lower{padding:16px}.actions{flex-wrap:wrap}}
 .apparatus{width:min(100%,700px)}.diagram-label{font:700 18px system-ui;fill:#284656}.leader{fill:none;stroke:#5d7784;stroke-width:1.6}.real-flame{transform-box:fill-box;transform-origin:50% 100%;animation:flicker .24s alternate infinite}.rising{animation:gas-bubble .95s linear infinite}.gas-flow{stroke-dasharray:4 11;animation:flow .6s linear infinite}.milk{animation:milk-up .9s ease-out both}.pop-flash{animation:milk-up .3s ease-out both}.evidence{margin:14px 0;padding:13px 18px 13px 42px;border:1px solid var(--line);background:white;border-radius:12px}.primary:disabled{opacity:.65}
+.litmus-to-red{animation:litmus-red .55s ease-in-out both}
+.litmus-to-white{animation:litmus-white .85s ease-in-out both}
+@keyframes litmus-red{from{fill:#2978cf}to{fill:#dc3e52}}
+@keyframes litmus-white{from{fill:#dc3e52}to{fill:#fff}}
 @keyframes gas-bubble{from{transform:translateY(0);opacity:.95}to{transform:translateY(-65px);opacity:.3}}@keyframes milk-up{from{opacity:0}to{opacity:.93}}
-@media(prefers-reduced-motion:reduce){.real-flame,.rising,.gas-flow,.milk,.pop-flash{animation:none}}
+@media(prefers-reduced-motion:reduce){.real-flame,.rising,.gas-flow,.milk,.pop-flash,.litmus-to-red,.litmus-to-white{animation:none}}
 </style>
 </head>
 <body>
@@ -84,12 +88,14 @@ function svgBase(kind, phase = 'ready', positive = false, acidic = false) {
     body = testTube(310, 103, true, true) + callout(386, 54, 342, 78, 'Rubber bung')
       + callout(90, 220, 270, 180, 'Unknown gas');
   } else if (kind === 'chlorine') {
-    const colour = finished && positive ? '#fff' : phase === 'red' ? '#dc3e52' : '#2978cf';
-    const paper = `<rect x="205" y="78" width="104" height="24" rx="2" fill="${colour}" stroke="#28495d" stroke-width="2"/>
+    const bleaching = phase === 'bleach';
+    const colour = (finished && positive) || bleaching ? '#fff' : phase === 'red' ? '#dc3e52' : '#2978cf';
+    const paperAnimation = phase === 'red' ? 'litmus-to-red' : bleaching ? 'litmus-to-white' : '';
+    const paper = `<rect class="${paperAnimation}" x="205" y="78" width="104" height="24" rx="2" fill="${colour}" stroke="#28495d" stroke-width="2"/>
       <path d="M123 65l85 21m-87-9 87 14" stroke="#526572" stroke-width="5" stroke-linecap="round"/>`;
     body = testTube(265, 110) + paper + callout(340, 51, 292, 84, 'Damp litmus paper')
       + callout(52, 38, 159, 75, 'Forceps') + callout(375, 232, 306, 210, 'Gas sample');
-    if (phase === 'red' || (finished && positive)) {
+    if (phase === 'red' || bleaching || (finished && positive)) {
       body += `<g transform="translate(377 121)">
         <rect width="162" height="64" rx="12" fill="#fff" stroke="#b6c9d2"/>
         <rect x="12" y="24" width="28" height="15" rx="2" fill="#2978cf"/>
@@ -208,7 +214,9 @@ async function run() {
       await wait(470);
       if (test.id === 'chlorine' && positive) {
         showStage(test, 'red', 'The paper turns red');
-        await wait(730);
+        await wait(950);
+        showStage(test, 'bleach', 'The paper bleaches white');
+        await wait(850);
       }
     }
     showStage(test, 'result', 'Result', positive, acidic);
