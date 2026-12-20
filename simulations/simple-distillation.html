@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Distillation – Interactive Particle Simulation</title>
+<style>
+:root {
+  color-scheme: light;
+  --background:#ffffff; --foreground:#18212c; --muted:#f1f5f8;
+  --muted-foreground:#576b7c; --card:#ffffff; --border:#d4dfe8;
+  --primary:#175ba7; --primary-foreground:#ffffff;
+  --blue:#2484da; --orange:#bc7020; --red:#c74644;
+  --font-size-base:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--background);color:var(--foreground);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:var(--font-size-base)}
+body{padding:clamp(12px,3vw,28px)}
+main{max-width:1000px;margin:auto}
+h2{font-size:1.4rem;font-weight:600;margin:0}
+.text-small{font-size:.82rem}
+.text-muted{color:var(--muted-foreground)}
+.tabular-nums{font-variant-numeric:tabular-nums}
+.viz-controls{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.btn,.form-select{font:inherit;border:1px solid var(--border);border-radius:7px;padding:9px 13px;background:var(--background);color:var(--foreground)}
+.btn:enabled{cursor:pointer}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-ghost{border-color:transparent}
+.btn-ghost:hover{background:var(--muted)}
+.form-check{display:inline-flex;align-items:center;gap:7px;min-height:36px;cursor:pointer}
+.form-check-input{accent-color:var(--primary);width:18px;height:18px;margin:0}
+.form-select{min-height:38px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2484da;outline-offset:2px}
+.dist-note{padding:.25rem 0}
+#distillation-crystal-lab .dist-inspect label:last-child{flex:1 1 240px}
+#distillation-crystal-lab .dist-key{padding:.3rem 0}
+@media(max-width:540px){body{padding:10px}h2{font-size:1.2rem}}
+</style>
+</head>
+<body>
+<main>
+<div id="distillation-crystal-lab">
+<style>
+#distillation-crystal-lab{display:grid;gap:calc(var(--font-size-base)*.65);color:var(--foreground)}
+#distillation-crystal-lab .dist-head,#distillation-crystal-lab .dist-readings,#distillation-crystal-lab .dist-inspect,#distillation-crystal-lab .dist-key{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+#distillation-crystal-lab .dist-head{justify-content:space-between}
+#distillation-crystal-lab .dist-readings>span{display:inline-flex;gap:5px;align-items:baseline}
+#distillation-crystal-lab .dist-scene{position:relative}
+#distillation-crystal-lab .dist-svg{width:100%;height:auto;display:block;touch-action:none}
+#distillation-crystal-lab .dist-motion{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+#distillation-crystal-lab .dist-svg.lens-active{cursor:grab}
+#distillation-crystal-lab .dist-svg.dragging{cursor:grabbing}
+#distillation-crystal-lab #dc-ice-flame-outer{transform-origin:192px 369px;animation:dc-flicker .38s ease-in-out infinite alternate}
+#distillation-crystal-lab #dc-flame-outer{transform-origin:174px 368px;animation:dc-flicker .38s ease-in-out infinite alternate}
+#distillation-crystal-lab #dc-flow{stroke-dasharray:10 6;animation:dc-water-flow .7s linear infinite}
+@keyframes dc-flicker{to{transform:scale(.96,.94)}}
+@keyframes dc-water-flow{to{stroke-dashoffset:16}}
+@media(prefers-reduced-motion:reduce){#distillation-crystal-lab #dc-flame-outer,#distillation-crystal-lab #dc-ice-flame-outer,#distillation-crystal-lab #dc-flow{animation:none}}
+
+#distillation-crystal-lab .dist-svg text{fill:var(--foreground);font:500 15px inherit;font-family:inherit;font-size:15px;font-weight:500}
+#distillation-crystal-lab .dist-svg .sub{font-size:12px;fill:var(--muted-foreground);font-weight:400}
+#distillation-crystal-lab .dist-svg .glass{fill:url(#dc-glass);stroke:var(--muted-foreground);stroke-width:1.7;stroke-linejoin:round}
+#distillation-crystal-lab .dist-svg .metal{fill:var(--muted);stroke:var(--muted-foreground);stroke-width:1.25}
+#distillation-crystal-lab .dist-svg .lead{stroke:var(--muted-foreground);stroke-width:1.15;fill:none;stroke-linecap:round}
+#distillation-crystal-lab .dist-svg .pipe{fill:none;stroke:var(--muted-foreground);stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#distillation-crystal-lab .dist-svg .waterline{fill:none;stroke:var(--blue);stroke-width:1.5;stroke-linecap:round}
+#distillation-crystal-lab .dist-svg .moving{pointer-events:none}
+#distillation-crystal-lab .dist-inspect label:last-child{display:flex;align-items:center;gap:7px;flex:1;min-width:180px}
+#distillation-crystal-lab .dist-inspect select{flex:1;min-width:0}
+#distillation-crystal-lab .dist-key span{display:inline-flex;align-items:center;gap:6px}
+#distillation-crystal-lab .keydot{width:13px;height:13px;border-radius:50%;display:inline-block}
+#distillation-crystal-lab .dist-small-labels{display:none}
+#distillation-crystal-lab .dist-note{min-height:2.2em}
+@media(max-width:540px){#distillation-crystal-lab .desktop-label{display:none}#distillation-crystal-lab .dist-small-labels{display:block}}
+</style>
+<div class="dist-head">
+ <h2>Simple distillation</h2>
+ <div class="dist-readings">
+  <span><span class="text-muted text-small">Temperature</span><strong id="dc-temperature" class="tabular-nums">20°C</strong><span id="dc-heating-stage" class="text-small text-muted"></span></span>
+  <span><span class="text-muted text-small">Water collected</span><strong id="dc-collected" class="tabular-nums">0 mL</strong></span>
+ </div>
+</div>
+<div class="viz-controls">
+ <label style="display:flex;align-items:center;gap:9px"><strong>Apparatus</strong><select id="dc-setup" class="form-select" aria-label="Distillation apparatus"><option value="condenser">Water-cooled condenser</option><option value="ice">Conical flask and ice bath</option></select></label>
+</div>
+<div class="dist-scene">
+<svg id="dc-apparatus" class="dist-svg" viewBox="0 0 760 521" role="img" aria-label="Distillation apparatus with draggable magnifying glass for exploring water molecules and salt ions">
+<defs>
+ <linearGradient id="dc-glass" x1="0" y1="0" x2="1" y2=".65"><stop offset="0" stop-color="var(--blue)" stop-opacity=".12"/><stop offset=".35" stop-color="var(--background)" stop-opacity=".12"/><stop offset=".65" stop-color="var(--blue)" stop-opacity=".025"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".18"/></linearGradient>
+ <linearGradient id="dc-water" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--blue)" stop-opacity=".26"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".66"/></linearGradient>
+ <linearGradient id="dc-flame" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--blue)" stop-opacity=".5"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".95"/></linearGradient>
+ <clipPath id="dc-flask-clip"><path d="M155 111H193V187C193 195 211 200 228 219C250 244 253 273 238 300C222 327 188 337 155 330C126 324 103 303 100 273C96 243 113 219 134 202C149 190 155 195 155 183Z"/></clipPath>
+ <clipPath id="dc-beaker-clip"><path d="M608 324H710L704 414Q703 425 693 425H625Q614 425 614 414Z"/></clipPath>
+ <marker id="dc-flow-arrow" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0L5.5 3L0 6" fill="none" stroke="var(--blue)" stroke-width="1.1"/></marker>
+ <clipPath id="dc-ice-flask-clip"><path d="M173 103H211V154Q211 169 219 182L264 276Q275 298 252 298H132Q109 298 120 276L165 182Q173 169 173 154Z"/></clipPath>
+ <clipPath id="dc-ice-bath-clip"><path d="M456 333L463 430Q464 445 478 445H567Q581 445 582 430L589 333Z"/></clipPath>
+ <clipPath id="dc-ice-receiver-clip"><path d="M499 210V413Q499 437 521 437Q542 437 542 413V210Z"/></clipPath>
+</defs>
+<g id="dc-standard-rig">
+<!-- Retort stands and bench -->
+<path d="M37 436H727" stroke="var(--muted-foreground)" opacity=".5" stroke-width="1.1"/>
+<path class="metal" d="M49 429H108L124 436H35Z"/><rect class="metal" x="76" y="85" width="8" height="344" rx="3"/>
+<path class="metal" d="M424 429H509L525 436H408Z"/><rect class="metal" x="462" y="104" width="8" height="325" rx="3"/>
+<path d="M80 168H159M466 219L450 209" stroke="var(--muted-foreground)" stroke-width="6" stroke-linecap="round"/><circle class="metal" cx="80" cy="168" r="7"/><circle class="metal" cx="466" cy="219" r="7"/>
+<path class="metal" d="M143 158H199V174H143Z" opacity=".8"/>
+<!-- Bunsen burner -->
+<ellipse class="metal" cx="174" cy="425" rx="39" ry="7"/>
+<path d="M155 394L119 406Q99 412 81 406" fill="none" stroke="var(--orange)" stroke-width="6" stroke-linecap="round" opacity=".75"/>
+<rect class="metal" x="164" y="367" width="20" height="57" rx="2"/><rect class="metal" x="158" y="391" width="32" height="15" rx="3"/>
+<circle cx="174" cy="397" r="3" fill="var(--foreground)" opacity=".75"/><ellipse cx="174" cy="367" rx="10" ry="3" fill="var(--muted-foreground)"/>
+<g id="dc-heat-flame" style="display:none"><path id="dc-flame-outer" d="M174 369C154 359 153 348 163 334C166 347 169 339 174 315C181 337 195 351 174 369Z" fill="url(#dc-flame)"/><path d="M174 367Q163 359 174 343Q186 359 174 367Z" fill="var(--background)" fill-opacity=".55" stroke="var(--blue)" stroke-width="1"/></g>
+<!-- Flask and side arm -->
+<path class="glass" d="M155 111H193V136H207L295 165L290 179L204 150H193V187C193 195 211 200 228 219C250 244 253 273 238 300C222 327 188 337 155 330C126 324 103 303 100 273C96 243 113 219 134 202C149 190 155 195 155 183Z"/>
+<path d="M117 249Q110 278 130 300" stroke="var(--background)" stroke-width="4" stroke-opacity=".8" fill="none" stroke-linecap="round"/>
+<g clip-path="url(#dc-flask-clip)">
+ <rect id="dc-liquid" x="92" y="263" width="165" height="80" fill="url(#dc-water)"/>
+ <path id="dc-surface" d="M93 263Q130 260 174 263T255 263" class="waterline"/>
+ 
+ <g id="dc-crystals" opacity="0" stroke="var(--muted-foreground)" stroke-width=".85" stroke-linejoin="round">
+  <path d="M119 322L128 314L139 320L133 332L123 329Z M138 321L145 310L155 314L158 327L147 333Z M155 320L165 312L176 318L171 331L160 331Z M174 321L182 307L195 312L198 325L188 334Z M198 319L208 312L221 320L217 333L203 331Z M149 330L157 322L169 328L165 337L152 337Z M181 331L189 319L200 324L199 336L188 337Z M215 326L225 318L234 325L228 335L218 335Z" fill="#fff"/>
+  <path d="M128 314L129 325L119 322M129 325L139 320M145 310L148 322L138 321M148 322L155 314M165 312L167 323L155 320M167 323L176 318M182 307L188 319L174 321M188 319L195 312M208 312L210 324L198 319M210 324L221 320M189 319L192 329L181 331M225 318L225 328L215 326" fill="none" opacity=".75"/>
+ </g>
+</g>
+<path d="M150 156V177M198 156V177" stroke="var(--muted-foreground)" stroke-width="4" stroke-linecap="round"/>
+<!-- thermometer -->
+<path d="M150 99H198L194 120H154Z" fill="var(--foreground)" fill-opacity=".55" stroke="var(--muted-foreground)" stroke-width="1.2"/>
+<rect x="169" y="27" width="11" height="119" rx="4" class="glass"/><path d="M173 35V140" stroke="var(--muted-foreground)" stroke-width=".75" opacity=".4"/>
+<path id="dc-mercury" d="M174.5 112V142" stroke="var(--red)" stroke-width="2.6" stroke-linecap="round"/><circle cx="174.5" cy="145" r="5" fill="var(--red)" stroke="var(--muted-foreground)" stroke-width=".7"/>
+<path d="M175 42H179M176 49H179M175 56H179M176 63H179M175 70H179M176 77H179M175 84H179M176 91H179M175 98H179M176 105H179" stroke="var(--muted-foreground)" stroke-width=".9" opacity=".85"/>
+<!-- Condenser -->
+<g transform="translate(290 172) rotate(18)">
+ <path class="glass" d="M0 -24H48V-45H60V-24H283Q299 -24 299 -8V8Q299 24 283 24H265V49H253V24H0Q-12 24 -12 8V-8Q-12 -24 0 -24Z"/>
+ <path id="dc-jacket" d="M0 -21H51V-43H57V-21H283Q296 -21 296 -8V8Q296 21 283 21H262V47H256V21H0Q-9 21 -9 8V-8Q-9 -21 0 -21Z" fill="var(--blue)" fill-opacity=".27"/>
+ <path d="M2 -20H45M63 -20H282" stroke="var(--background)" stroke-width="2.2" opacity=".75" stroke-linecap="round"/>
+ <path d="M-6 -7H348V7H-6Z" fill="var(--background)" fill-opacity=".94"/><path d="M-6 -7H348M-6 7H348" class="pipe"/>
+ <path id="dc-film" d="M97 4H340" stroke="var(--blue)" stroke-width="3" opacity="0" fill="none" stroke-linecap="round"/>
+ <path d="M147 -29Q155 -33 162 -29M147 29Q155 33 162 29" stroke="var(--muted-foreground)" stroke-width="4" stroke-linecap="round" fill="none"/>
+ <g id="dc-flow" stroke="var(--blue)" fill="none" stroke-width="1.7"><path d="M252 18H194" marker-end="url(#dc-flow-arrow)"/><path d="M180 18H122" marker-end="url(#dc-flow-arrow)"/><path d="M110 -15H63" marker-end="url(#dc-flow-arrow)"/></g>
+</g>
+<path d="M357 148L365 115Q369 102 383 102H448M520 298L510 330Q506 344 520 352H561" fill="none" stroke="var(--muted-foreground)" stroke-width="8" stroke-linecap="round" opacity=".6"/>
+<g id="dc-hoses" fill="none" stroke="var(--blue)" stroke-width="4.5" stroke-linecap="round" opacity=".9"><path d="M357 148L365 115Q369 102 383 102H448M520 298L510 330Q506 344 520 352H561"/></g>
+<g id="dc-port-arrows"><path d="M391 102H435" class="waterline" marker-end="url(#dc-flow-arrow)"/><path d="M554 352H524" class="waterline" marker-end="url(#dc-flow-arrow)"/></g>
+<path d="M619 286L638 292Q648 295 648 303V313M623 273L643 279Q661 285 661 300V313" class="pipe"/>
+<path d="M648 313H661" stroke="var(--muted-foreground)" stroke-width="1.2" opacity=".7"/>
+<!-- Receiving beaker -->
+<path d="M608 324L614 414Q615 425 625 425H693Q703 425 704 414L710 324M608 324L602 318" class="glass"/>
+<g clip-path="url(#dc-beaker-clip)"><rect id="dc-beaker-liquid" x="607" y="425" width="104" height="0" fill="url(#dc-water)"/><path id="dc-beaker-surface" d="M609 425H708" class="waterline" opacity="0"/></g>
+<path d="M619 337L623 411" stroke="var(--background)" stroke-width="3" stroke-opacity=".8" stroke-linecap="round"/>
+<path d="M690 345H703M695 358H703M690 371H702M695 384H701M690 397H701" stroke="var(--muted-foreground)" stroke-width=".9" opacity=".8"/>
+<!-- Travelling vapour and liquid drops -->
+
+
+
+
+<g class="desktop-label">
+ <text x="16" y="39">Thermometer</text><path class="lead" d="M120 35H164"/>
+ <text x="246" y="57">Water out</text><path class="lead" d="M302 64L350 117"/>
+ <text x="510" y="142" text-anchor="middle">Condenser</text><path class="lead" d="M505 151L481 207"/>
+ <text id="dc-flask-label" x="16" y="225">Salt solution</text><path id="dc-flask-label-line" class="lead" d="M98 230L130 268"/>
+ <text x="276" y="359">Bunsen burner</text><path class="lead" d="M265 362L192 386"/>
+ <text x="481" y="377">Cold water in</text><path class="lead" d="M537 363V354"/>
+ <text x="675" y="301" text-anchor="middle">Distillate</text><text x="660" y="449" text-anchor="middle" class="sub">Pure water</text>
+</g>
+</g>
+<path id="dc-vapour-path" d="M174 260C170 242 174 215 174 174Q174 144 202 144L290 172L450 224" fill="none" stroke="none"/>
+<path id="dc-drop-path" d="M450 224L620 279Q654 290 654 300V313" fill="none" stroke="none"/>
+<path id="dc-uncool-path" d="M174 260C170 242 174 215 174 174Q174 144 202 144L290 172L620 279Q654 290 654 300V313" fill="none" stroke="none"/>
+<!-- Alternative apparatus: conical flask, delivery tube and ice-water bath -->
+<g id="dc-ice-rig" style="display:none">
+ <path d="M51 455H713" stroke="var(--muted-foreground)" stroke-width="1.2" opacity=".5"/>
+ <!-- Tripod, gauze, and Bunsen burner -->
+ <path d="M135 303L112 451M249 303L273 451M192 304L192 450" stroke="var(--muted-foreground)" stroke-width="5" stroke-linecap="round" fill="none"/>
+ <path d="M119 298H266L270 305H115Z" class="metal"/>
+ <path d="M125 301H259M134 298L143 305M155 298L164 305M176 298L185 305M197 298L206 305M218 298L227 305M239 298L248 305" stroke="var(--muted-foreground)" stroke-width=".8"/>
+ <ellipse class="metal" cx="192" cy="446" rx="36" ry="7"/>
+ <path d="M176 421L140 430Q119 434 100 429" fill="none" stroke="var(--orange)" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+ <rect class="metal" x="182" y="369" width="20" height="76" rx="2"/>
+ <rect class="metal" x="176" y="408" width="32" height="16" rx="3"/>
+ <circle cx="192" cy="416" r="3" fill="var(--foreground)" opacity=".7"/>
+ <ellipse cx="192" cy="369" rx="10" ry="3" fill="var(--muted-foreground)"/>
+ <g id="dc-ice-flame" style="display:none">
+  <path id="dc-ice-flame-outer" d="M192 371C169 356 170 341 180 327C183 342 189 329 192 306C201 329 214 352 192 371Z" fill="url(#dc-flame)"/>
+  <path d="M192 368Q181 355 192 339Q204 356 192 368Z" fill="var(--background)" fill-opacity=".6" stroke="var(--blue)" stroke-width="1"/>
+ </g>
+ <!-- Conical flask with visible liquid and salt residue -->
+ <path class="glass" d="M173 103H211V154Q211 169 219 182L264 276Q275 298 252 298H132Q109 298 120 276L165 182Q173 169 173 154Z"/>
+ <g clip-path="url(#dc-ice-flask-clip)">
+  <rect id="dc-ice-liquid" x="108" y="246" width="168" height="57" fill="url(#dc-water)"/>
+  <path id="dc-ice-surface" d="M111 246H273" class="waterline"/>
+  <g id="dc-ice-crystals" opacity="0" stroke="var(--muted-foreground)" stroke-width=".8" stroke-linejoin="round">
+   <path d="M129 292L137 281L148 288L146 299L135 301Z M147 290L156 279L168 285L171 299L156 301Z M168 291L179 281L190 288L188 301L174 301Z M190 291L200 277L212 282L215 298L201 302Z M215 291L225 283L238 289L240 300L226 302Z M238 292L248 282L261 290L258 301L245 301Z" fill="#fff"/>
+   <path d="M137 281L138 293L129 292M138 293L148 288M156 279L159 292L147 290M159 292L168 285M179 281L180 293L168 291M180 293L190 288M200 277L205 290L190 291M205 290L212 282M225 283L227 294L215 291M227 294L238 289M248 282L250 294L238 292M250 294L261 290" fill="none" opacity=".8"/>
+  </g>
+ </g>
+ <path d="M137 265L163 210" stroke="var(--background)" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+ <!-- Bung -->
+ <path d="M168 98H216L212 123H172Z" fill="var(--foreground)" fill-opacity=".55" stroke="var(--muted-foreground)" stroke-width="1.2"/>
+ <!-- Retort stand and clamp -->
+ <path class="metal" d="M612 446H681L697 455H598Z"/>
+ <rect class="metal" x="644" y="149" width="8" height="297" rx="3"/>
+ <path d="M648 239H544" fill="none" stroke="var(--muted-foreground)" stroke-width="6" stroke-linecap="round"/>
+ <circle class="metal" cx="648" cy="239" r="7"/>
+ <!-- Cooling beaker and ice -->
+ <path class="glass" d="M456 333L463 430Q464 445 478 445H567Q581 445 582 430L589 333M456 333L450 326"/>
+ <g id="dc-ice-bath-contents" clip-path="url(#dc-ice-bath-clip)">
+  <rect x="454" y="363" width="137" height="83" fill="url(#dc-water)" opacity=".56"/>
+  <path d="M455 363H589" class="waterline"/>
+  <g fill="#f3fbff" fill-opacity=".9" stroke="#80abc9" stroke-width="1.1">
+   <rect x="466" y="373" width="17" height="12" rx="3" transform="rotate(-18 474 379)"/>
+   <rect x="481" y="391" width="17" height="13" rx="3" transform="rotate(16 489 397)"/>
+   <rect x="464" y="418" width="15" height="12" rx="3" transform="rotate(19 472 424)"/>
+   <rect x="559" y="373" width="17" height="13" rx="3" transform="rotate(12 567 380)"/>
+   <rect x="545" y="398" width="17" height="13" rx="3" transform="rotate(-21 553 404)"/>
+   <rect x="560" y="419" width="16" height="12" rx="3" transform="rotate(-15 568 425)"/>
+  </g>
+ </g>
+ <!-- Open receiving/boiling tube inside the bath -->
+ <path d="M499 210V413Q499 437 521 437Q542 437 542 413V210" fill="var(--background)" fill-opacity=".91" stroke="var(--muted-foreground)" stroke-width="1.8"/>
+ <g clip-path="url(#dc-ice-receiver-clip)">
+  <rect id="dc-ice-receiver-liquid" x="498" y="437" width="45" height="0" fill="url(#dc-water)"/>
+  <path id="dc-ice-receiver-surface" d="M500 437H541" class="waterline" opacity="0"/>
+ </g>
+ <path d="M506 223V410" stroke="var(--blue)" stroke-opacity=".13" stroke-width="2.5"/>
+ <path class="metal" d="M491 226H502V249H491Z M539 226H551V249H539Z"/>
+ <!-- Delivery tube passes through the bung and enters the open receiving tube -->
+ <path d="M192 140V65Q192 48 210 51L499 94Q520 97 520 117V327" fill="none" stroke="var(--muted-foreground)" stroke-width="15" stroke-linejoin="round" stroke-linecap="butt"/>
+ <path d="M192 140V65Q192 48 210 51L499 94Q520 97 520 117V327" fill="none" stroke="var(--background)" stroke-width="11.6" stroke-linejoin="round" stroke-linecap="butt"/>
+ <path d="M189 132V66Q189 45 210 48L498 91Q524 94 524 117V319" fill="none" stroke="var(--blue)" stroke-opacity=".15" stroke-width="1.3"/>
+ <g class="desktop-label">
+  <text x="16" y="230" id="dc-ice-flask-label">Salt solution</text><path id="dc-ice-flask-label-line" class="lead" d="M103 235L145 265"/>
+  <text x="347" y="28" text-anchor="middle">Delivery tube</text><path class="lead" d="M350 35L353 72"/>
+  <text x="280" y="362">Bunsen burner</text><path class="lead" d="M269 365L207 398"/>
+  <text x="591" y="198">Clamp</text><path class="lead" d="M587 204L552 233"/>
+  <text x="558" y="280">Receiving tube</text><path class="lead" d="M556 285L545 285"/>
+  <text x="600" y="361">Ice and water</text><text x="600" y="378">mixture</text><path class="lead" d="M596 374L579 389"/>
+  <text x="600" y="425" class="sub">Pure water</text><path class="lead" d="M597 421L543 419"/>
+  <text x="192" y="473" text-anchor="middle" class="sub">Conical flask on tripod</text>
+ </g>
+</g>
+<path id="dc-ice-vapour-path" d="M192 250V145V65Q192 48 210 51L499 94Q520 97 520 117V345" fill="none" stroke="none"/>
+<path id="dc-ice-uncool-path" d="M192 250V145V65Q192 48 210 51L499 94Q520 97 520 117V327Q520 343 533 333L533 209" fill="none" stroke="none"/>
+</svg>
+<canvas class="dist-motion" id="dc-motion" width="760" height="521" aria-hidden="true"></canvas>
+</div>
+<div id="dc-small-labels" class="dist-small-labels text-small text-muted">Left: heated salt solution · Centre: condenser · Right: pure water</div>
+<div class="viz-controls">
+ <button id="dc-heat" class="btn btn-primary" type="button">Start heating</button>
+ <label class="form-check form-switch"><input id="dc-cooling" class="form-check-input" type="checkbox" checked><span id="dc-cooling-label" class="form-check-label">Cooling water</span></label>
+ <button id="dc-reset" class="btn btn-ghost" type="button">Reset</button>
+</div>
+<div class="dist-inspect">
+ <label class="form-check form-switch"><input id="dc-show-lens" class="form-check-input" type="checkbox"><span class="form-check-label">Magnifying glass</span></label>
+ <label class="form-check form-switch"><input id="dc-particle-motion" class="form-check-input" type="checkbox" checked><span class="form-check-label">Particle motion</span></label>
+ <label><span class="text-small">Inspect</span><select id="dc-inspect" class="form-select" aria-label="Select a part of the apparatus to magnify"><option value="solution">Salt solution</option><option value="surface">Liquid surface</option><option id="dc-residue-option" value="residue" disabled>Salt crystals</option><option value="flask-vapour">Flask vapour</option><option value="delivery">Delivery tube</option><option id="dc-inlet-option" value="condenser-in">Condenser inlet</option><option id="dc-outlet-option" value="condenser-out">Condenser outlet</option><option id="dc-jacket-option" value="jacket">Cooling water</option><option id="dc-receiver-option" value="receiver">Receiving beaker</option><option value="other">Other area</option></select></label>
+</div>
+<div id="dc-lens-info">
+ <div class="dist-key">
+ <span><i class="keydot" style="background:var(--blue)"></i>Water molecule</span>
+ <span><i class="keydot" style="background:#fff;border:1.5px solid var(--muted-foreground)"></i>Salt ion (Na⁺ or Cl⁻)</span>
+ <span class="text-small text-muted">Drag the magnifying glass to inspect the apparatus.</span>
+ </div>
+ <div id="dc-lens-description" class="dist-note" aria-live="polite"></div>
+</div>
+<div id="dc-process" class="dist-note" aria-live="polite">Start heating the salt solution.</div>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById("distillation-crystal-lab");if(!root||root.dataset.ready)return;root.dataset.ready="true";
+ // Resolve elements once, not hundreds of querySelector calls per animation frame.
+ const elements={};for(const e of root.querySelectorAll('[id^="dc-"]'))elements[e.id.slice(3)]=e;
+ const $=name=>elements[name];
+ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),random=(a,b)=>a+Math.random()*(b-a);
+ const show=(e,yes)=>{const v=yes?"":"none";if(e.style.display!==v)e.style.display=v;};
+ const set=(e,k,v)=>{const q=String(v);if(e.getAttribute(k)!==q)e.setAttribute(k,q);};
+ const text=(e,v)=>{if(e.textContent!==v)e.textContent=v;};
+ const svg=$("apparatus"),canvas=$("motion"),ctx=canvas.getContext("2d",{alpha:true});
+ if(!ctx){$("process").textContent="This browser cannot display the particle animation.";return;}
+ const W=760,H=521,TAU=Math.PI*2;
+ let particlesMoving=true,particlePhase=0;
+ let palette={};
+ function readPalette(){
+  const cs=getComputedStyle(root),resolve=(k,f)=>cs.getPropertyValue(k).trim()||f;
+  // A temporary CSS color is resolved by the browser so Canvas receives a concrete color.
+  const probe=document.createElement("span");probe.style.display="none";root.append(probe);
+  function color(variable,fallback){probe.style.color=resolve(variable,fallback);return getComputedStyle(probe).color||fallback;}
+  palette={blue:color("--blue","#278bd6"),background:color("--background","#ffffff"),foreground:color("--foreground","#20252a"),muted:color("--muted-foreground","#667582")};
+  probe.remove();
+ }
+ function resize(){
+  const bounds=svg.getBoundingClientRect(),scale=clamp(bounds.width/W*(window.devicePixelRatio||1),.5,1.6);
+  const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale));
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  ctx.setTransform(w/W,0,0,h/H,0,0);
+ }
+ readPalette();resize();
+ if(typeof ResizeObserver!=="undefined")new ResizeObserver(resize).observe(svg);
+ if(window.matchMedia)window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",readPalette);
+ // Sample static paths once: no per-frame SVG path-length calculations.
+ const SAMPLES=240;
+ const paths=["vapour-path","drop-path","uncool-path","ice-vapour-path","ice-uncool-path"].map(name=>{
+  const p=$(name),len=p.getTotalLength(),out=new Float32Array((SAMPLES+1)*2);
+  for(let i=0;i<=SAMPLES;i++){const q=p.getPointAtLength(len*i/SAMPLES);out[i*2]=q.x;out[i*2+1]=q.y;}
+  return out;
+ });
+ const at=(i,t)=>{const a=paths[i],q=clamp(t,0,1)*SAMPLES,k=Math.min(SAMPLES-1,Math.floor(q)),f=q-k;return [a[k*2]+(a[k*2+2]-a[k*2])*f,a[k*2+1]+(a[k*2+3]-a[k*2+1])*f];};
+ const iceFlaskClip=typeof Path2D!=="undefined"?new Path2D("M173 103H211V154Q211 169 219 182L264 276Q275 298 252 298H132Q109 298 120 276L165 182Q173 169 173 154Z"):null;
+ const flaskClip=typeof Path2D!=="undefined"?new Path2D("M155 111H193V187C193 195 211 200 228 219C250 244 253 273 238 300C222 327 188 337 155 330C126 324 103 303 100 273C96 243 113 219 134 202C149 190 155 195 155 183Z"):null;
+ let setup="condenser";
+ let temp=20,evaporated=0,collected=0,heating=false,cooling=true,finished=false,last=0,phase=0,convectionPhase=0,oldMessage="";
+ const liquidY=()=>setup==="ice"?246+evaporated*.54:263+evaporated*.68,beakerY=()=>setup==="ice"?437-collected*.38:425-collected*.91;
+ const snow=()=>clamp((evaporated-83)/17,0,1);
+ const boiling=()=>heating&&!finished&&temp>=99.9;
+ const hotVapour=()=>boiling()||temp>96;
+ let lx=174,ly=295,lensOn=false,drag=false,dx=0,dy=0,modelKey="",particles=[],transfers=[],lastLensText="",followSolution=true;
+ let nextPanel=0,zone=null,forcePanel=true,paintedHeating=false;
+  const rad=Math.PI/180,c=Math.cos(18*rad),s=Math.sin(18*rad);
+ const local=(x,y)=>({u:(x-290)*c+(y-172)*s,v:-(x-290)*s+(y-172)*c});
+ const world=(u,v)=>[290+u*c-v*s,172+u*s+v*c];
+ const lineDistance=(x,y,x1,y1,x2,y2)=>{const a=x2-x1,b=y2-y1,t=clamp(((x-x1)*a+(y-y1)*b)/(a*a+b*b),0,1);return Math.hypot(x-x1-t*a,y-y1-t*b);};
+ function standardArea(){
+  const y=liquidY(),x=lx,z=ly,h=hotVapour(),inFlask=((x-174)/75)**2+((z-266)/67)**2<1.02||(x>155&&x<194&&z>119&&z<220);
+  if(inFlask){
+   if(snow()>0&&z>310)return {area:"residue",mode:finished?"crystal":"crystallise",salty:true,cut:finished?92:-92,solidCut:finished?-92:34,hot:h,text:finished?"Salt crystals: white ions have formed a regular solid lattice. They vibrate in fixed positions.":"Salt crystals are forming as the last water evaporates. Ions join the solid lattice."};
+   if(!finished&&Math.abs(z-y)<9&&evaporated<98&&x>112&&x<236)return {area:"surface",mode:"surface",salty:true,cut:0,hot:h,text:"Liquid surface: blue water molecules escape into the vapour. The white salt ions stay in the solution."};
+   if(!finished&&z>y)return {area:"solution",mode:"solution",salty:true,cut:-92,hot:h,text:"Salt solution: blue water molecules and white dissolved ions move around one another."};
+   return {area:"flask-vapour",mode:"gas",cut:92,hot:h,text:h?"Water vapour: blue water molecules are far apart and move rapidly. No salt ions evaporate.":"Flask headspace: only a small amount of water vapour is present."};
+  }
+  const p=local(x,z);
+  if(p.u>=-12&&p.u<=300&&Math.abs(p.v)<=28){
+   if(Math.abs(p.v)>10)return {area:"jacket",mode:"pure",cut:-92,hot:false,text:cooling?"Cooling water: blue water molecules move in a separate jacket around the inner tube.":"Cooling water: circulation is off; the jacket water is separate from the vapour."};
+   const out=p.u>145,site=out?"condenser-out":"condenser-in";
+   if(!h)return {area:site,mode:"gas",cut:92,hot:false,text:"The condenser contains little water vapour before heating."};
+   if(!cooling)return {area:site,mode:"gas",cut:92,hot:true,text:"Cooling water is off. The blue water molecules remain widely spaced as vapour."};
+   return {area:site,mode:"condense",cut:p.u<80?42:p.u<155?15:p.u<220?-12:-35,hot:true,text:"Condensation: blue water molecules lose energy and move closer together as they form the liquid."};
+  }
+  if(lineDistance(x,z,202,144,290,172)<13||lineDistance(x,z,620,279,654,310)<12){
+   const out=x>610;
+   return {area:out?"condenser-out":"delivery",mode:h&&out&&cooling?"pure":"gas",cut:h&&out&&cooling?-92:92,hot:h,text:h?(out&&cooling?"Liquid water: molecules are close together and move past one another.":"Water vapour: only blue water molecules travel through the delivery tube."):"A little evaporated water is present before boiling."};
+  }
+  if(x>607&&x<711&&z>=315&&z<=430){
+   if(collected>.4&&z>=beakerY()-4)return {area:"receiver",mode:"pure",cut:-92,hot:false,text:"Distilled water: only blue water molecules. The white salt ions remain in the flask."};
+   return {area:"receiver",mode:"empty",cut:92,hot:false,text:"Receiving beaker: move the lens into the collected water as its level rises."};
+  }
+  return {area:"other",mode:"empty",cut:92,hot:false,text:"Drag the magnifying glass over the flask, condenser or collected water."};
+ }
+
+ function iceArea(){
+  const x=lx,y=ly,level=liquidY(),h=hotVapour();
+  const half=y<157?19:Math.min(78,19+Math.max(0,y-157)*.53);
+  const inFlask=y>=104&&y<=298&&Math.abs(x-192)<half+1;
+  if(inFlask){
+   if(snow()>0&&y>=281)return {area:"residue",mode:finished?"crystal":"crystallise",salty:true,cut:finished?92:-92,solidCut:finished?-92:34,hot:h,text:finished?"Salt crystals: white ions form an ordered solid lattice and vibrate in fixed positions.":"Salt ions join the solid lattice as the concentrated solution loses water."};
+   if(!finished&&Math.abs(y-level)<9&&evaporated<98)return {area:"surface",mode:"surface",salty:true,cut:0,hot:h,text:"Liquid surface: blue water molecules evaporate; white salt ions stay in the solution."};
+   if(!finished&&y>level)return {area:"solution",mode:"solution",salty:true,cut:-92,hot:h,text:"Salt solution: blue water molecules and white dissolved ions move around one another."};
+   return {area:"flask-vapour",mode:"gas",cut:92,hot:h,text:h?"Water vapour: blue molecules move quickly and are widely spaced; no salt ions evaporate.":"Only a small amount of water vapour is present in the flask before boiling."};
+  }
+  if(lineDistance(x,y,192,65,192,104)<11||lineDistance(x,y,210,51,499,94)<12||lineDistance(x,y,520,113,520,327)<8){
+   return {area:"delivery",mode:"gas",cut:92,hot:h,text:h?"Water vapour: only blue water molecules pass along the delivery tube.":"The delivery tube contains little water vapour before heating."};
+  }
+  if(x>=499&&x<=542&&y>=210&&y<=438){
+   if(collected>.4&&y>=beakerY()-3)return {area:"receiver",mode:"pure",cut:-92,hot:false,text:"Distilled water: only blue water molecules, no white salt ions."};
+   if(!h)return {area:y<335?"condenser-in":"receiver",mode:"empty",cut:92,hot:false,text:"Receiving tube: pure water will collect here when the vapour is cooled."};
+   if(!cooling||y<333)return {area:"condenser-in",mode:"gas",cut:92,hot:true,text:cooling?"Water vapour entering the receiving test tube.":"Without the ice bath, water vapour is not cooled effectively."};
+   return {area:"condenser-out",mode:"condense",cut:y<360?20:-30,hot:true,text:"Condensation: molecules transfer energy to the ice-cooled test tube, slow down and form liquid water droplets."};
+  }
+  if(x>456&&x<589&&y>=363&&y<=445)return {area:"jacket",mode:cooling?"pure":"empty",cut:cooling?-92:92,hot:false,text:cooling?"Ice and water cool the receiving test tube. This water is separate from the distilled water.":"The ice bath is off, so the receiving tube is not cooled by ice and water."};
+  return {area:"other",mode:"empty",cut:92,hot:false,text:"Drag the magnifying glass over the conical flask, delivery tube, receiving tube or ice bath."};
+ }
+ function area(){return setup==="ice"?iceArea():standardArea();}
+ // Particle positions live in ordinary arrays. No elements are created or moved per frame.
+ function build(z){
+  particles=[];transfers=[];
+  const cut=z.cut,solid=z.solidCut===undefined?92:z.solidCut;
+  function add(kind,x,y,phase,top,bottom){
+   const a=random(0,TAU),velocity=phase==="gas"?random(92,140):random(37,61);
+   particles.push({kind,x,y,ox:x,oy:y,vx:Math.cos(a)*velocity,vy:Math.sin(a)*velocity,phase,top,bottom,jitter:random(0,7),r:kind==="water"?5.8:kind==="sodium"?5.05:6.35});
+  }
+  if(z.mode==="empty")return;
+  if(cut<solid){
+   const cells=[];
+   for(let row=0;cut+8+row*15.7<solid-3;row++)for(let col=0;col<12;col++){
+    let x=-86+col*15.3+(row%2)*6.5,y=cut+8+row*15.7;
+    if(x<90)cells.push([x+random(-2.5,2.5),y+random(-2.5,2.5)]);
+   }
+   const salts=z.salty?Math.min(cells.length-1,2*Math.round((z.mode==="surface"?4:8)*(1+evaporated/100))):0;
+   const order=cells.map((_,i)=>i);for(let i=order.length-1;i>0;i--){let j=(Math.random()*(i+1))|0;[order[i],order[j]]=[order[j],order[i]];}
+   const kinds=new Map(order.slice(0,salts).map((v,i)=>[v,i%2?"chloride":"sodium"]));
+   cells.forEach(([x,y],i)=>add(kinds.get(i)||"water",x,y,"liquid",cut,solid));
+  }
+  if(cut>-92&&z.mode!=="crystal"){
+   const count=Math.max(1,Math.round((z.hot?10:3)*(cut+92)/184));
+   for(let i=0;i<count;i++)add("water",random(-85,85),random(-85,Math.max(-85,cut-7)),"gas",-92,cut);
+  }
+  if(solid<92){
+   let row=0;
+   for(let yy=solid+8;yy<=88;yy+=13.5,row++)for(let col=0;col<14;col++){
+    const xx=-86+col*13.5;if(xx<88)add((row+col)%2?"sodium":"chloride",xx,yy,"solid",solid,92);
+   }
+  }
+  if(z.mode==="surface"&&z.hot||z.mode==="condense")for(let i=0;i<3;i++)transfers.push({p:i/3,x:random(-60,60)});
+ }
+ // Uniform collision grid: only test nearby liquid molecules (not every possible pair).
+ const G=14,CELL=14,heads=new Int16Array(G*G),links=new Int16Array(512);
+ function gx(x){return clamp(Math.floor((x+92)/CELL),0,G-1);}
+ function evolve(dt,z){
+  const cutDt=particlesMoving?dt:0;
+  if(!cutDt)return;
+  particlePhase+=cutDt;
+  heads.fill(-1);
+  for(let i=0;i<particles.length;i++){
+   const p=particles[i];
+   if(p.phase==="solid"){p.x=p.ox+Math.sin(particlePhase*14+p.jitter)*1.35;p.y=p.oy+Math.cos(particlePhase*16+p.jitter)*1.35;continue;}
+   const f=p.phase==="liquid"?(z.hot?1.45:.9):z.hot?1.08:.82;
+   p.x+=p.vx*cutDt*f;p.y+=p.vy*cutDt*f;
+   const lo=p.top+7,hi=Math.max(lo,p.bottom-7);
+   if(p.x<-86){p.x=-86;p.vx=Math.abs(p.vx);}else if(p.x>86){p.x=86;p.vx=-Math.abs(p.vx);}
+   if(p.y<lo){p.y=lo;p.vy=Math.abs(p.vy);}else if(p.y>hi){p.y=hi;p.vy=-Math.abs(p.vy);}
+   if(p.phase==="liquid"){const k=gx(p.y)*G+gx(p.x);links[i]=heads[k];heads[k]=i;}
+  }
+  for(let i=0;i<particles.length;i++){
+   const a=particles[i];if(a.phase!=="liquid")continue;
+   const x=gx(a.x),y=gx(a.y);
+   for(let row=Math.max(0,y-1);row<=Math.min(G-1,y+1);row++)for(let col=Math.max(0,x-1);col<=Math.min(G-1,x+1);col++){
+    for(let j=heads[row*G+col];j>=0;j=links[j]){
+     if(j<=i)continue;const b=particles[j],dx=b.x-a.x,dy=b.y-a.y,r2=dx*dx+dy*dy,min=a.r+b.r+.35;
+     if(r2>.0001&&r2<min*min){const r=Math.sqrt(r2),nx=dx/r,ny=dy/r,push=(min-r)*.30;a.x-=nx*push;a.y-=ny*push;b.x+=nx*push;b.y+=ny*push;const dv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(dv<0){a.vx+=dv*nx;a.vy+=dv*ny;b.vx-=dv*nx;b.vy-=dv*ny;}}
+    }
+   }
+  }
+  for(const t of transfers)t.p=(t.p+cutDt*.4)%1;
+ }
+ function chooseZone(){
+  if(!lensOn)return;
+  if(followSolution&&finished){lx=setup==="ice"?192:174;ly=setup==="ice"?289:320;}
+  else if(followSolution&&evaporated>65){lx=setup==="ice"?192:174;ly=Math.min(setup==="ice"?289:320,liquidY()+8);}
+  zone=area();
+  const k=[zone.mode,zone.cut,zone.solidCut,(zone.mode==="gas"||zone.mode==="surface")?zone.hot:false].join(":");
+  if(k!==modelKey){modelKey=k;build(zone);}
+  if($("inspect").value!==zone.area)$("inspect").value=zone.area;
+  if(lastLensText!==zone.text){text($("lens-description"),zone.text);lastLensText=zone.text;}
+ }
+ function circle(x,y,r){ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);}
+ function fullCircle(x,y,r,fill,stroke,width){
+  ctx.beginPath();circle(x,y,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+ }
+ // A soft vapour puff is a small pre-rendered transparent brush. Blue dots are
+ // reserved for the molecular magnifier; liquid droplets are distinct teardrops.
+ const puffSprite=document.createElement("canvas");
+ puffSprite.width=64;puffSprite.height=64;
+ const pc=puffSprite.getContext("2d");
+ for(const [x,y,r,a] of [[24,34,21,.62],[39,32,19,.5],[29,19,18,.47],[42,40,16,.43],[18,42,15,.4]]){
+  const g=pc.createRadialGradient(x,y,1,x,y,r);
+  g.addColorStop(0,"rgba(184,195,207,"+a+")");
+  g.addColorStop(.45,"rgba(184,195,207,"+(a*.74)+")");
+  g.addColorStop(1,"rgba(184,195,207,0)");
+  pc.fillStyle=g;pc.fillRect(x-r,y-r,r*2,r*2);
+ }
+ function puff(x,y,size,opacity){
+  ctx.globalAlpha=opacity;ctx.drawImage(puffSprite,x-size/2,y-size/2,size,size);ctx.globalAlpha=1;
+ }
+ function drop(x,y,r,rotation=0,opacity=1){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.globalAlpha=opacity;
+  ctx.beginPath();ctx.moveTo(0,-r*1.6);ctx.bezierCurveTo(r*.15,-r*.8,r,r*.05,r,r*.65);
+  ctx.bezierCurveTo(r,r*1.82,-r,r*1.82,-r,r*.65);ctx.bezierCurveTo(-r,r*.05,-r*.15,-r*.8,0,-r*1.6);
+  ctx.fillStyle=palette.blue;ctx.fill();ctx.restore();
+ }
+ // The flame is essential to the experiment, so it uses the same smooth
+ // requestAnimationFrame canvas as the vapour and molecular animation.
+ function drawBurner(){
+  const ice=setup==="ice",x=ice?192:174,base=ice?369:367;
+  const f=phase,nominal=ice?60:34;
+  const h=nominal+Math.sin(f*13.7)*3.1+Math.sin(f*20.3+1.3)*2.4;
+  const sway=Math.sin(f*11.9)*3.3+Math.sin(f*18.5)*1.5;
+  const width=(ice?15:13)+Math.sin(f*14.9+.8)*2.1;
+  ctx.save();
+  // Outer blue flame: tapered tongue varies continuously in height and curvature.
+  const outer=ctx.createLinearGradient(x,base,x,base-h);
+  outer.addColorStop(0,"#135ec0");outer.addColorStop(.35,"#228fe7");
+  outer.addColorStop(.8,"rgba(64,173,250,.86)");outer.addColorStop(1,"rgba(111,207,255,.56)");
+  ctx.beginPath();ctx.moveTo(x-5,base);
+  ctx.bezierCurveTo(x-width,base-h*.19,x-width*.7,base-h*.51,x+sway,base-h);
+  ctx.bezierCurveTo(x+sway+width*.48,base-h*.56,x+width,base-h*.2,x+5,base);
+  ctx.quadraticCurveTo(x,base+3,x-5,base);ctx.fillStyle=outer;ctx.fill();
+  // Pale-blue inner cone, shorter than the outside flame.
+  const ih=h*.58+Math.sin(f*16.1)*1.6;
+  ctx.beginPath();ctx.moveTo(x-4,base-1);ctx.bezierCurveTo(x-width*.37,base-ih*.28,x+sway*.22,base-ih*.71,x+sway*.27,base-ih);
+  ctx.bezierCurveTo(x+sway*.25+width*.3,base-ih*.47,x+width*.4,base-ih*.16,x+4,base-1);
+  ctx.closePath();ctx.fillStyle="#bceaff";ctx.fill();
+  ctx.restore();
+ }
+ // The visible bulk water has a gently moving optical surface, with the
+ // entire liquid shape clipped to the glass. Neither arrows nor yellow heat
+ // symbols are used: the currents are represented by very faint blue wisps.
+ function waterSurfaceY(x,center,level){
+  const warming=heating&&!finished;
+  const heat=clamp((temp-20)/80,0,1);
+  const raw=warming?(boiling()?2.85:.65+1.2*heat):0;
+  const amp=raw*Math.min(1,Math.max(0,(100-evaporated)/9));
+  const meniscus=-.6*Math.pow(Math.min(1,Math.abs(x-center)/76),3);
+  return level+meniscus+amp*(.62*Math.sin((x-center)*.113-phase*(boiling()?7:4.2))+.38*Math.sin((x-center)*.193+phase*(boiling()?5.5:3.2)));
+ }
+ function traceSurface(center,level,offset=0){
+  ctx.moveTo(center-87,waterSurfaceY(center-87,center,level)+offset);
+  for(let x=center-84;x<=center+87;x+=3)ctx.lineTo(x,waterSurfaceY(x,center,level)+offset);
+ }
+ function drawFluid(){
+  if(finished||evaporated>=99.999)return;
+  const ice=setup==="ice",center=ice?192:174,level=liquidY(),base=ice?302:338;
+  ctx.save();
+  const clip=ice?iceFlaskClip:flaskClip;if(clip)ctx.clip(clip);
+  // Subtle transparent water colour, not an opaque block.
+  const colour=ctx.createLinearGradient(center,level-3,center,base);
+  colour.addColorStop(0,"rgba(45,145,213,.19)");
+  colour.addColorStop(.55,"rgba(45,145,213,.32)");
+  colour.addColorStop(1,"rgba(38,132,200,.48)");
+  ctx.beginPath();traceSurface(center,level);ctx.lineTo(center+87,base);ctx.lineTo(center-87,base);ctx.closePath();
+  ctx.fillStyle=colour;ctx.fill();
+  // The actual liquid boundary follows the moving surface; a fine rolling
+  // highlight gives the appearance of light reflecting from the meniscus.
+  ctx.beginPath();traceSurface(center,level);
+  ctx.strokeStyle="rgba(46,133,190,.74)";ctx.lineWidth=1.25;ctx.stroke();
+  ctx.beginPath();traceSurface(center,level,1.8);
+  ctx.strokeStyle="rgba(238,250,255,.8)";ctx.lineWidth=.9;ctx.stroke();
+  ctx.restore();
+ }
+ function makeWisp(blue){
+  const spr=document.createElement("canvas");spr.width=64;spr.height=64;
+  const gctx=spr.getContext("2d"),grad=gctx.createRadialGradient(32,32,0,32,32,31);
+  if(blue){grad.addColorStop(0,"rgba(36,126,186,.39)");grad.addColorStop(.5,"rgba(36,126,186,.19)");grad.addColorStop(1,"rgba(36,126,186,0)");}
+  else{grad.addColorStop(0,"rgba(227,247,255,.72)");grad.addColorStop(.5,"rgba(227,247,255,.36)");grad.addColorStop(1,"rgba(227,247,255,0)");}
+  gctx.fillStyle=grad;gctx.fillRect(0,0,64,64);return spr;
+ }
+ const paleWisp=makeWisp(false),blueWisp=makeWisp(true);
+ // Two gentle circulation cells, depicted as barely visible refractive
+ // streaks: water rises over the burner and falls back along each side.
+ function drawConvection(){
+  const ice=setup==="ice",x=ice?192:174,top=liquidY()+4,bottom=ice?292:325;
+  const depth=bottom-top;if(depth<12)return;
+  const mid=(top+bottom)*.5,ry=depth*.36,rx=Math.min(30,depth*.43),heat=clamp((temp-20)/80,0,1);
+  ctx.save();
+  const clip=ice?iceFlaskClip:flaskClip;if(clip)ctx.clip(clip);
+  // Keep the optical shimmers below the rippling liquid-air interface.
+  ctx.beginPath();ctx.rect(x-85,top,170,bottom-top);ctx.clip();
+  for(const side of [-1,1]){
+   for(let i=0;i<4;i++){
+    const t=convectionPhase*.76+i/4+(side===1?.09:0),a=t*TAU;
+    const px=x+side*(rx+rx*Math.cos(a)),py=mid+ry*Math.sin(a);
+    const angle=Math.atan2(ry*Math.cos(a),-side*rx*Math.sin(a));
+    const size=Math.min(32,Math.max(16,depth*.47));
+    // Alternating faint light and darker-blue sheens mimic refractive
+    // changes in moving streams rather than diagrammatic flow markers.
+    ctx.save();ctx.translate(px,py);ctx.rotate(angle);
+    ctx.globalAlpha=(.46+heat*.12)*(boiling()?.65:1);
+    ctx.drawImage(i%2===0?paleWisp:blueWisp,-size/2,-3.3,size,6.6);
+    ctx.restore();
+   }
+  }
+  ctx.restore();
+ }
+ function drawMacro(){
+  drawFluid();
+  if(heating&&!finished){drawBurner();drawConvection();}
+  if(!boiling())return;
+  const ice=setup==="ice",fy=liquidY(),by=beakerY(),center=ice?192:174,base=ice?293:326;
+  if(evaporated<98){
+   ctx.save();const clip=ice?iceFlaskClip:flaskClip;if(clip)ctx.clip(clip);
+   ctx.beginPath();ctx.strokeStyle=palette.background;ctx.lineWidth=1.2;ctx.globalAlpha=.8;
+   for(let i=0;i<13;i++){const p=(phase*.75+i/13)%1,y=base-Math.max(0,base-fy)*p,x=center+Math.sin(i*8.3)*46*Math.min(1,(base+4-y)/20)+Math.sin(phase*2+i)*2;circle(x,y,2+i%4*.65);}
+   ctx.stroke();ctx.restore();
+  }
+  for(let i=0;i<3;i++){
+   const f=(phase*.48+i/3)%1,x=center+Math.sin(i*4+f*2)*16*(1-f),y=fy-5-f*(ice?66:94);
+   puff(x,y,21+f*12,.52*Math.sin(f*Math.PI));
+  }
+  // Grey, wispy puffs trace the vapour through the delivery tube.
+  const path=ice?(cooling?3:4):(cooling?0:2),count=ice?12:9;
+  for(let i=0;i<count;i++){
+   const f=(phase*(ice?.14:.24)+i/count)%1,pt=at(path,f);
+   const inFlask=pt[0]<(ice?225:220)&&pt[1]>(ice?154:184);
+   const size=inFlask?29:18,fade=Math.min(1,f*12,(1-f)*10);
+   puff(pt[0],pt[1],size,.96*fade);
+  }
+  if(cooling){
+   if(!ice){
+    // Individual condensate droplets appear and travel down the sloping condenser.
+    for(let i=0;i<8;i++){const p=(phase*.43+i/8)%1,pt=at(1,p);drop(pt[0],pt[1]+2,2.9,-1,Math.min(1,p*13,(1-p)*12));}
+    for(let i=0;i<3;i++){const p=(phase*.96+i/3)%1,y=314+Math.max(0,by-318)*p*p;drop(654,y,3.4,0,Math.min(1,p*12,(1-p)*14));}
+   }else{
+    // Condensation occurs on the cold receiving tube in the ice-water bath.
+    for(let i=0;i<5;i++){const p=(phase*.72+i/5)%1,y=345+Math.max(0,by-349)*p*p,x=i%2?535:505;drop(x,y,2.9,0,Math.min(1,p*12,(1-p)*14));}
+    for(let i=0;i<2;i++){const p=(phase*.9+i/2)%1;drop(520,332+Math.max(0,by-336)*p*p,3.1,0,Math.min(1,p*12,(1-p)*14));}
+   }
+  }else{
+   // With no cooling, the vapour escapes from the open outlet.
+   for(let i=0;i<5;i++){const p=(phase*.55+i/5)%1,x=(ice?535:654)+Math.sin(phase+i)*p*10-p*14,y=(ice?209:313)-p*38;puff(x,y,18+p*21,.62*Math.sin(p*Math.PI));}
+  }
+ }
+ function drawLens(){
+  if(!lensOn||!zone)return;
+  ctx.save();ctx.translate(lx,ly);
+  const lensScale=Math.min(1,ly/100);ctx.scale(lensScale,lensScale);
+  // A smoothly dragged, stationary glass rim; particles are drawn together in batches.
+  const angle=(ly>310?(lx>565?180:-90):lx>575?90:0)*Math.PI/180;
+  ctx.save();ctx.rotate(angle);ctx.lineCap="round";ctx.beginPath();ctx.moveTo(66,66);ctx.lineTo(105,105);ctx.strokeStyle=palette.foreground;ctx.lineWidth=18;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(73,73);ctx.lineTo(104,104);ctx.strokeStyle=palette.muted;ctx.lineWidth=10;ctx.stroke();ctx.restore();
+  fullCircle(0,0,99,palette.background,palette.foreground,4);
+  ctx.save();ctx.beginPath();circle(0,0,92);ctx.clip();
+  ctx.fillStyle=palette.blue;ctx.globalAlpha=.07;ctx.fillRect(-92,-92,184,184);
+  const solid=zone.solidCut===undefined?92:zone.solidCut;
+  if(zone.cut<solid){ctx.globalAlpha=.11;ctx.fillRect(-92,zone.cut,184,solid-zone.cut);}
+  if(solid<92){ctx.fillStyle=palette.muted;ctx.globalAlpha=.11;ctx.fillRect(-92,solid,184,92-solid);}
+  ctx.globalAlpha=1;
+  // Two batched paths, instead of hundreds of DOM transforms.
+  ctx.beginPath();for(const p of particles)if(p.kind==="water")circle(p.x,p.y,p.r);
+  ctx.fillStyle=palette.blue;ctx.fill();
+  ctx.beginPath();for(const p of particles)if(p.kind!=="water")circle(p.x,p.y,p.r);
+  ctx.fillStyle="#fff";ctx.fill();ctx.strokeStyle=palette.muted;ctx.lineWidth=1.1;ctx.stroke();
+  for(const t of transfers){const f=t.p,cond=zone.mode==="condense",y=cond?zone.cut-47+f*58:zone.cut+8-f*63;ctx.globalAlpha=Math.min(1,f*5,(1-f)*7);fullCircle(t.x+Math.sin(f*9)*6,y,5.8,palette.blue,null,0);}
+  ctx.globalAlpha=1;ctx.restore();
+  fullCircle(0,0,94,null,palette.blue,1.8);
+  ctx.beginPath();ctx.arc(0,0,91,3.79,4.23);ctx.strokeStyle=palette.background;ctx.lineWidth=3;ctx.lineCap="round";ctx.stroke();
+  ctx.restore();
+ }
+ function paint(){ctx.clearRect(0,0,W,H);drawMacro();drawLens();}
+ function moveLens(x,y){lx=clamp(x,99,661);ly=clamp(y,setup==="ice"?55:99,420);chooseZone();paint();}
+ function eventPoint(e){const matrix=svg.getScreenCTM();if(!matrix)return null;const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(matrix.inverse());}
+ svg.classList.toggle("lens-active",lensOn);$("lens-info").hidden=!lensOn;
+ svg.addEventListener("pointerdown",e=>{if(!lensOn||e.pointerType==="mouse"&&e.button!==0)return;const p=eventPoint(e);if(!p)return;followSolution=false;drag=true;const onLens=Math.hypot(p.x-lx,p.y-ly)<=102*Math.min(1,ly/100);dx=onLens?lx-p.x:0;dy=onLens?ly-p.y:0;svg.classList.add("dragging");svg.setPointerCapture(e.pointerId);moveLens(p.x+dx,p.y+dy);e.preventDefault();});
+ // The frame callback paints the pending position once, even with high-frequency pointer events.
+ svg.addEventListener("pointermove",e=>{if(drag){const p=eventPoint(e);if(p){lx=clamp(p.x+dx,99,661);ly=clamp(p.y+dy,setup==="ice"?55:99,420);}}});
+ const endDrag=()=>{drag=false;svg.classList.remove("dragging");};
+ for(const e of ["pointerup","pointercancel","lostpointercapture"])svg.addEventListener(e,endDrag);
+ $("particle-motion").addEventListener("change",()=>{particlesMoving=$("particle-motion").checked;if(particlesMoving){chooseZone();paint();}});
+ $("show-lens").addEventListener("change",()=>{lensOn=$("show-lens").checked;svg.classList.toggle("lens-active",lensOn);$("lens-info").hidden=!lensOn;chooseZone();paint();});
+ $("inspect").addEventListener("change",()=>{
+  const target=$("inspect").value;followSolution=target==="solution";
+  if(!lensOn){lensOn=true;$("show-lens").checked=true;svg.classList.add("lens-active");$("lens-info").hidden=false;}
+  const positions=setup==="ice"?{solution:[192,Math.min(289,liquidY()+18)],surface:[192,Math.min(289,liquidY())],residue:[192,289],"flask-vapour":[192,205],delivery:[357,73],"condenser-in":[535,305],"condenser-out":[520,365],jacket:[478,397],receiver:[521,Math.min(420,437-collected*.19)],other:[375,430]}:{solution:[174,Math.min(320,liquidY()+18)],surface:[174,Math.min(320,liquidY())],residue:[174,320],"flask-vapour":[174,232],delivery:[244,157],"condenser-in":world(55,0),"condenser-out":world(259,0),jacket:world(190,18),receiver:[658,Math.min(420,425-collected*.455)],other:[385,400]};
+  if(positions[target])moveLens(...positions[target]);
+ });
+  function state(text){if(text!==oldMessage){$("process").textContent=text;oldMessage=text;}}
+
+ // The slow-changing equipment/readouts update at 15 Hz and only if a value has changed.
+ // The animation itself is rendered at the browser's refresh rate.
+ function updatePanel(){
+  const boil=boiling(),fy=liquidY(),by=beakerY(),crystal=snow(),ice=setup==="ice";
+  show($("standard-rig"),!ice);show($("ice-rig"),ice);
+  if(!ice){
+   set($("liquid"),"y",fy.toFixed(2));set($("liquid"),"height",Math.max(0,343-fy).toFixed(2));show($("liquid"),false);show($("surface"),false);
+   set($("surface"),"d","M92 "+fy.toFixed(2)+"Q130 "+(fy-1.5).toFixed(2)+" 174 "+fy.toFixed(2)+"T255 "+fy.toFixed(2));
+   set($("crystals"),"opacity",crystal.toFixed(3));text($("flask-label"),finished?"Salt crystals":"Salt solution");set($("flask-label"),"y",finished?299:225);set($("flask-label-line"),"d",finished?"M104 303L140 320":"M98 230L130 268");
+   set($("beaker-liquid"),"y",by.toFixed(2));set($("beaker-liquid"),"height",(425-by).toFixed(2));set($("beaker-surface"),"d","M609 "+by.toFixed(2)+"H708");set($("beaker-surface"),"opacity",collected>0?1:0);
+   set($("mercury"),"d","M174.5 "+(112-(temp-20)*.8).toFixed(2)+"V142");
+   show($("heat-flame"),false);set($("jacket"),"fill-opacity",cooling?.27:.18);set($("hoses"),"opacity",cooling?.95:.35);show($("flow"),cooling);show($("port-arrows"),cooling);set($("film"),"opacity",boil&&cooling?.88:0);
+  }else{
+   set($("ice-liquid"),"y",fy.toFixed(2));set($("ice-liquid"),"height",Math.max(0,301-fy).toFixed(2));show($("ice-liquid"),false);show($("ice-surface"),false);set($("ice-surface"),"d","M111 "+fy.toFixed(2)+"H273");
+   set($("ice-crystals"),"opacity",crystal.toFixed(3));text($("ice-flask-label"),finished?"Salt crystals":"Salt solution");set($("ice-flask-label"),"y",finished?278:230);set($("ice-flask-label-line"),"d",finished?"M104 282L152 291":"M103 235L145 265");
+   set($("ice-receiver-liquid"),"y",by.toFixed(2));set($("ice-receiver-liquid"),"height",(437-by).toFixed(2));set($("ice-receiver-surface"),"d","M500 "+by.toFixed(2)+"H541");set($("ice-receiver-surface"),"opacity",collected>0?1:0);
+   show($("ice-flame"),false);show($("ice-bath-contents"),cooling);
+  }
+  $("residue-option").disabled=crystal<=0;
+  text($("temperature"),Math.round(temp)+"°C");text($("heating-stage"),boil?"Boiling":heating?"Heating to 100°C":"");text($("collected"),ice?(collected*.1).toFixed(1)+" mL":Math.round(collected)+" mL");
+  text($("heat"),finished?"Finished":heating?"Pause heating":"Start heating");$("heat").disabled=finished;
+  if(finished)state(collected>0?"Separation complete: white salt crystals remain in the flask. The collected liquid is distilled water.":"Separation complete: white salt crystals remain in the flask, but no water has been collected.");
+  else if(boil&&!cooling)state("Cooling is off: vapour escapes instead of being collected efficiently.");
+  else if(boil&&crystal>0)state("The remaining solution becomes concentrated; white salt crystals begin to form.");
+  else if(boil)state(setup==="ice"?"Water boils, and vapour condenses in the ice-cooled receiving tube. Salt ions stay in the flask.":"Water boils, condenses in the condenser and collects in the beaker. Salt ions stay in the flask.");
+  else if(heating)state("Heating: warm water rises from the base and cooler water sinks at the sides. The temperature is rising towards 100°C.");
+  else if(temp>20.5)state("Heating paused; the flask is cooling.");
+  else state("Start heating the salt solution.");
+ }
+ function refresh(){forcePanel=true;updatePanel();chooseZone();paint();}
+ function frame(t){
+  const dt=last?Math.min(.08,(t-last)/1000):0;last=t;phase+=dt;if(heating&&!finished)convectionPhase+=dt*(.58+.35*clamp((temp-20)/80,0,1));
+  if(heating&&!finished){temp=Math.min(100,temp+dt*11);if(temp>=99.9){const amount=Math.min(100-evaporated,dt*4.1);evaporated+=amount;if(cooling)collected+=amount;if(evaporated>=99.999){evaporated=100;finished=true;heating=false;forcePanel=true;}}}
+  else temp=Math.max(20,temp-dt*2);
+  if(forcePanel||t>=nextPanel){updatePanel();forcePanel=false;nextPanel=t+66.67;}
+  if(lensOn){chooseZone();if(zone)evolve(Math.min(.05,dt),zone);}
+  // Do not force page reflow; only the one canvas is painted each frame.
+  const activeHeat=heating&&!finished;if(lensOn||activeHeat||paintedHeating)paint();paintedHeating=activeHeat;scheduleFrame();
+ }
+ $("heat").addEventListener("click",()=>{if(!finished)heating=!heating;refresh();});
+ $("cooling").addEventListener("change",()=>{cooling=$("cooling").checked;refresh();});
+ function resetRun(){
+  temp=20;evaporated=0;collected=0;heating=false;cooling=true;finished=false;phase=0;particlePhase=0;convectionPhase=0;
+  particlesMoving=true;$("particle-motion").checked=true;$("cooling").checked=true;
+  lx=setup==="ice"?192:174;ly=setup==="ice"?272:295;followSolution=true;modelKey="";$("inspect").value="solution";refresh();
+ }
+ $("reset").addEventListener("click",resetRun);
+ $("setup").addEventListener("change",()=>{
+  setup=$("setup").value==="ice"?"ice":"condenser";
+  const ice=setup==="ice";
+  text($("cooling-label"),ice?"Ice bath":"Cooling water");
+  text($("inlet-option"),ice?"Receiving tube (vapour)":"Condenser inlet");
+  text($("outlet-option"),ice?"Receiving tube (condensation)":"Condenser outlet");
+  text($("jacket-option"),ice?"Ice and water bath":"Cooling water");
+  text($("receiver-option"),ice?"Collected water in test tube":"Receiving beaker");
+  text($("small-labels"),ice?"Left: heated conical flask · Right: test tube in ice and water":"Left: heated salt solution · Centre: condenser · Right: pure water");
+  resetRun();
+ });
+ // Explicitly requested instructional movement is enabled even when the operating
+ // system disables decorative animations. A watchdog keeps animation available
+ // in file viewers that throttle animation-frame callbacks.
+ let serial=0, rafId=0, watchdog=0;
+ function scheduleFrame(){
+  const id=++serial;
+  const run=(t)=>{
+   if(id!==serial)return;
+   serial++;
+   if(rafId)cancelAnimationFrame(rafId);
+   if(watchdog)clearTimeout(watchdog);
+   rafId=0;watchdog=0;
+   frame(t);
+  };
+  rafId=requestAnimationFrame(run);
+  watchdog=setTimeout(()=>run(performance.now()),30);
+ }
+ refresh();scheduleFrame();
+})();
+</script>
+
+</main>
+</body>
+</html>
