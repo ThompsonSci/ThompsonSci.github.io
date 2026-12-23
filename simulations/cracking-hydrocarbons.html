@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cracking hydrocarbons</title>
+<style>
+:root{
+ color-scheme:light;--ink:#17232e;--muted:#546673;--line:#d9e2e7;--accent:#086e91;--ice:#f2f8fa;
+ font-family:Inter,Segoe UI,system-ui,sans-serif
+}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink)}
+main{max-width:1310px;margin:0 auto;padding:clamp(12px,2.6vw,30px)}
+header{margin-bottom:18px}
+h1{font-size:clamp(28px,3.3vw,42px);line-height:1.06;letter-spacing:-.04em;margin:0 0 7px}
+header p{font-size:15px;color:var(--muted);margin:0}
+.card{border:1px solid var(--line);border-radius:17px;overflow:hidden;margin-bottom:15px;box-shadow:0 6px 24px #20313b09;background:#fff}
+.apparatus-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px 0;gap:12px}
+.apparatus-head h2,.molecular-head h2{font-size:18px;letter-spacing:-.02em;margin:0}
+.status{padding:6px 11px;border-radius:7px;background:#eef3f6;color:#546674;font-size:12px;font-weight:700;white-space:nowrap}
+.status.hot{background:#e9f6ed;color:#23773c}
+.status.warm{background:#fff2df;color:#936313}
+.stage{position:relative;width:100%;height:clamp(300px,42vh,430px)}
+#apparatus,#molecules{width:100%;height:100%;display:block}
+.controls{display:flex;gap:15px;align-items:center;padding:13px 18px;border-top:1px solid var(--line);background:#f8fafb}
+button{font:600 14px Inter,Segoe UI,system-ui,sans-serif;padding:10px 16px;border:1px solid #c4d2dc;background:white;color:#263845;border-radius:9px;cursor:pointer;white-space:nowrap;min-height:42px}
+button:hover{background:#eef4f7}button:active{transform:translateY(1px)}
+button:focus-visible{outline:3px solid #9cc8db;outline-offset:3px}
+button.primary{background:#087a9c;border-color:#087a9c;color:#fff;min-width:140px;text-align:center}
+button.primary:hover{background:#096888}
+button.primary.active{background:#9b432b;border-color:#9b432b}
+button.primary.active:hover{background:#823623}
+.heat{min-width:130px;width:220px;flex:0 1 220px}
+.readout{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:#536572;font-weight:600;margin-bottom:7px}
+.track{height:9px;border-radius:12px;background:#dce4e8;overflow:hidden}
+#heatbar{height:100%;width:0%;background:linear-gradient(90deg,#71b3cb 0%,#dfb463 55%,#ed8e48 100%);border-radius:12px;transition:width .1s}
+#statusText{font-size:13px;color:#536572;line-height:1.35;flex:1;text-align:right}
+.molecular-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px 7px}
+.molecular-head p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.molecular-tools{display:flex;gap:15px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.formula-toggle{font-size:12px;min-height:32px;padding:6px 11px}.formula-toggle[aria-pressed="true"]{border-color:#87b5c9;background:#e7f4f9;color:#17627c}.equation-row[hidden],.atom-legend[hidden]{display:none}.atom-legend{display:flex;gap:15px;white-space:nowrap;font-size:12px;color:#4e626d}
+.atom-legend span{display:flex;align-items:center;gap:5px}
+.atom{display:inline-block;vertical-align:middle;width:14px;height:14px;border-radius:50%;border:1px solid #7d8993;background:radial-gradient(circle at 32% 28%,#71808a,#15212a 68%,#0b1118)}
+.atom.h{width:11px;height:11px;background:radial-gradient(circle at 32% 28%,#fff,#d6dfe5);border-color:#9ea9b1}
+.molecule-stage{width:100%;height:clamp(130px,17vh,180px);background:linear-gradient(90deg,#fff 0%,#fff 36%,#f8fafb 50%,#fff 64%,#fff 100%);border-top:1px solid #edf1f3;border-bottom:1px solid #edf1f3}
+.equation-row{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 18px;background:#f8fafb}
+.equation{font-size:clamp(15px,2vw,21px);letter-spacing:.005em;font-weight:700;color:#243946;white-space:nowrap}
+.equation sub{font-size:.66em}.arrow{color:#788b97;margin:0 7px}
+#equationNote{font-size:12px;text-align:right;color:#5b6f7b;max-width:460px;line-height:1.35}
+.note{margin:0 2px;color:#627481;line-height:1.4;font-size:11px}
+@media(max-width:750px){
+ .controls{flex-wrap:wrap;gap:8px;padding:12px}.heat{flex:1;min-width:120px}#statusText{flex:1 1 100%;text-align:left}
+ .stage{height:auto;aspect-ratio:1080/470}.molecule-stage{height:auto;aspect-ratio:1080/220}.molecular-head{align-items:flex-start}.equation-row{flex-wrap:wrap}#equationNote{text-align:left;max-width:100%}
+}
+@media(max-width:460px){
+ .atom-legend{gap:7px;flex-direction:column}.molecular-head,.apparatus-head{padding-left:12px;padding-right:12px}
+ .stage{aspect-ratio:1080/515}.molecule-stage{aspect-ratio:1080/250}.equation-row{padding:10px 12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Cracking hydrocarbons</h1><p>Discover how long-chain hydrocarbons are broken into smaller, more useful molecules.</p></header>
+<section class="card" aria-label="Cracking practical apparatus">
+<div class="apparatus-head"><h2>Cracking practical</h2><span class="status" id="status">Ready</span></div>
+<div class="stage"><canvas id="apparatus" aria-label="Hard-glass boiling tube containing liquid paraffin on mineral wool and porcelain chips, a Bunsen burner, delivery tube and inverted test tube in a water trough"></canvas></div>
+<div class="controls">
+<button id="burner" class="primary" aria-pressed="false">Light Bunsen</button>
+<button id="reset">Reset</button>
+<div class="heat"><div class="readout"><span>Catalyst</span><span id="heatText">Cold</span></div><div class="track"><div id="heatbar"></div></div></div>
+<p id="statusText">Heat the porcelain chips to begin the demonstration.</p>
+</div>
+</section>
+<section class="card" aria-label="Molecular view of cracking">
+<div class="molecular-head"><div><h2>What happens to the molecules?</h2><p>Follow a hydrocarbon through the hot catalyst.</p></div>
+<div class="molecular-tools"><div class="atom-legend" id="atomLegend"><span><i class="atom"></i>Carbon</span><span><i class="atom h"></i>Hydrogen</span></div><button class="formula-toggle" id="structureToggle" aria-pressed="false">Show displayed formula</button><button class="formula-toggle" id="formulaToggle" aria-pressed="false">Show equation</button></div></div>
+<div class="molecule-stage"><canvas id="molecules" aria-label="Animated long-chain alkane splitting into a shorter alkane and an alkene"></canvas></div>
+<div class="equation-row" id="equationRow" hidden><div id="equation" class="equation"></div><div id="equationNote">Example reaction: a long-chain alkane forms a shorter alkane and an alkene.</div></div>
+</section>
+<p class="note">Illustrative model, not a laboratory operating procedure. Cracking produces a mixture of smaller hydrocarbons; the example shows one possible balanced reaction.</p>
+</main>
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id),A=$('apparatus'),M=$('molecules');
+const a=A.getContext('2d'),m=M.getContext('2d');
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const rng=(a,b)=>a+Math.random()*(b-a);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+const pi=Math.PI;
+let displayed=false;
+let flame=false,heat=0,clock=0,gas=0,bubbles=[],bubbleTimer=0,cycle=0,last=0,reacted=false,example={total:12,small:4};
+const EXAMPLES=[{total:10,small:2},{total:12,small:4},{total:14,small:4},{total:13,small:3},{total:12,small:3},{total:11,small:5},{total:15,small:5}];
+function nextExample(){
+ const options=EXAMPLES.filter(x=>x.total!==example.total||x.small!==example.small);
+ example=options[Math.floor(Math.random()*options.length)];updateEquation();
+}
+function formula(n,alkene=false){return 'C<sub>'+n+'</sub>H<sub>'+(n*2+(alkene?0:2))+'</sub>'}
+function updateEquation(){$('equation').innerHTML=formula(example.total)+'<span class="arrow">→</span>'+formula(example.total-example.small)+' + '+formula(example.small,true)}
+updateEquation();
+const canvasFit=(c,cv,w,h)=>{
+ const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),cw=Math.max(1,r.width*d),ch=Math.max(1,r.height*d);
+ if(cv.width!==Math.round(cw)||cv.height!==Math.round(ch)){cv.width=Math.round(cw);cv.height=Math.round(ch)}
+ const s=Math.min(cv.width/w,cv.height/h),ox=(cv.width-w*s)/2,oy=(cv.height-h*s)/2;
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.setTransform(s,0,0,s,ox,oy);
+};
+function text(c,txt,x,y,size=14,color='#344b59',weight=500,align='left'){
+ c.font=weight+' '+size+'px Inter, Segoe UI, sans-serif';c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(txt,x,y);
+}
+function lines(c,pts,color='#8699a3',width=1.05){
+ c.save();c.strokeStyle=color;c.lineWidth=width;c.lineJoin='round';c.lineCap='round';c.beginPath();c.moveTo(pts[0][0],pts[0][1]);
+ for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.stroke();c.restore();
+}
+function label(txt,x,y,pts){
+ txt.split('|').forEach((line,i)=>text(a,line,x,y+15*i,14,'#334b58',600));lines(a,pts,'#9aabb4',1.1);
+ const [ex,ey]=pts[pts.length-1];a.fillStyle='#92a5b0';a.beginPath();a.arc(ex,ey,2.2,0,2*pi);a.fill();
+}
+function rounded(c,x,y,w,h,r,fill,stroke=null,width=1){c.beginPath();c.roundRect(x,y,w,h,r);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
+function ellipse(c,x,y,rx,ry,fill){c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,2*pi);c.fill()}
+function gradient(c,x0,y0,x1,y1,stops){const g=c.createLinearGradient(x0,y0,x1,y1);for(const [t,col] of stops)g.addColorStop(t,col);return g}
+function glint(c,x,y,rx,ry,col='rgba(255,255,255,.55)'){c.save();c.translate(x,y);c.scale(rx,ry);const g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,col);g.addColorStop(1,'rgba(255,255,255,0)');ellipse(c,0,0,1,1,g);c.restore()}
+function shadow(c,x,y,rx,ry,alpha=.16){c.save();c.translate(x,y);c.scale(rx,ry);const g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(31,52,66,'+alpha+')');g.addColorStop(1,'rgba(31,52,66,0)');ellipse(c,0,0,1,1,g);c.restore()}
+const W=1080,H=450;
+const tubeX=100,tubeY=160,tubeA=-.095;
+function tubeLocal(c){c.translate(tubeX,tubeY);c.rotate(tubeA)}
+function burner(){
+ const x=314,y=371;
+ shadow(a,x,y+11,90,12,.17);
+ // Gas hose and inlet.
+ a.save();a.beginPath();a.moveTo(x+20,y-35);a.bezierCurveTo(x+63,y-30,x+65,y+6,x+116,y+7);a.strokeStyle='#34414b';a.lineWidth=11;a.lineCap='round';a.stroke();a.strokeStyle='#5b6c75';a.lineWidth=3;a.stroke();a.restore();
+ const base=gradient(a,x-53,y,x+53,y,[[0,'#495660'],[.16,'#a0aab0'],[.5,'#d8dde0'],[.84,'#7b8993'],[1,'#45535d']]);
+ rounded(a,x-54,y-9,108,17,6,base,'#62727b',1.2);
+ const barrel=gradient(a,x-15,0,x+15,0,[[0,'#52636e'],[.15,'#b7c4cb'],[.34,'#eaf0f3'],[.60,'#9aabb6'],[.86,'#cbd5da'],[1,'#52636e']]);
+ rounded(a,x-14,y-143,28,136,4,barrel,'#6f8089',1.2);
+ rounded(a,x-20,y-43,40,29,5,gradient(a,x-20,0,x+20,0,[[0,'#455763'],[.3,'#b5c6ce'],[.55,'#e1e9ed'],[.86,'#667a86'],[1,'#425660']]),'#667984',1);
+ ellipse(a,x-8,y-30,4,7,'#344650');ellipse(a,x+7,y-30,3.3,6.5,'#344650');
+ rounded(a,x+15,y-40,20,10,3,'#8b9da4','#52646d');
+ ellipse(a,x,y-143,14,4,'#7f939e');ellipse(a,x,y-144,9.5,2.5,'#24323b');
+ if(flame){
+  const flick=Math.sin(clock*14.2)*2+Math.sin(clock*22.7)*1.3;
+  const top=y-143,h=66+flick;
+  // Pale blue outer cone, bright cyan inner cone. Flicker is deliberately subtle.
+  a.save(); const gg=a.createRadialGradient(x,top-26,2,x,top-27,59);gg.addColorStop(0,'rgba(123,193,247,.20)');gg.addColorStop(1,'rgba(115,185,255,0)');ellipse(a,x,top-26,49,64,gg);
+  a.beginPath();a.moveTo(x-11,top);a.bezierCurveTo(x-22,top-19,x-9,top-32,x+flick*.7,top-h);
+  a.bezierCurveTo(x+10,top-41,x+18,top-19,x+11,top);a.quadraticCurveTo(x,top+4,x-11,top);
+  a.fillStyle=gradient(a,x,top-h,x,top,[[0,'rgba(126,174,250,.22)'],[.37,'rgba(78,145,242,.65)'],[.74,'rgba(42,130,241,.82)'],[1,'rgba(40,106,205,.70)']]);a.fill();
+  a.beginPath();a.moveTo(x-6,top);a.bezierCurveTo(x-9,top-15,x-1,top-22,x+flick*.38,top-36);a.bezierCurveTo(x+6,top-24,x+10,top-13,x+6,top);a.closePath();
+  a.fillStyle=gradient(a,x,top-40,x,top,[[0,'rgba(226,251,255,.98)'],[.48,'rgba(157,232,255,.95)'],[1,'rgba(77,182,251,.85)']]);a.fill();a.restore();
+ }
+}
+const wool=[];for(let i=0;i<94;i++){const ang=rng(0,2*pi),rr=Math.sqrt(Math.random());wool.push({x:35+Math.cos(ang)*29*rr,y:Math.sin(ang)*16*rr,p:rng(0,2*pi),r:rng(2,7)})}
+const chips=[];
+for(let i=0;i<15;i++){
+ const bottom=i<9,j=bottom?i:i-9;
+ chips.push({x:164+j*(bottom?11.8:14.3)+(bottom?0:8)+rng(-1.8,1.8),y:(bottom?16:8)+rng(-1.0,1.0),r:rng(6.8,9),a:rng(-.32,.32),t:rng(0,1),verts:Array.from({length:6},(_,k)=>({a:k*pi/3+rng(-.15,.15),r:rng(.78,1.1)}))})
+}
+function chipColor(t,hot){
+ const v=177+t*41;
+ const red=Math.round(lerp(v,252,hot)),green=Math.round(lerp(v,103+t*38,hot)),blue=Math.round(lerp(v,49+t*33,hot));
+ return 'rgb('+red+','+green+','+blue+')'
+}
+function drawTube(){
+ a.save();tubeLocal(a);
+ const body=new Path2D();body.moveTo(22,-23);body.lineTo(368,-23);body.lineTo(368,23);body.lineTo(22,23);body.arc(22,0,23,pi/2,3*pi/2);body.closePath();
+ a.save();a.clip(body);
+ a.fillStyle=gradient(a,0,-24,0,24,[[0,'#e1f0f5'],[.16,'#f9fcfd'],[.42,'#ffffff'],[.8,'#f4f8fa'],[1,'#d9e9ee']]);a.fillRect(-5,-25,376,50);
+ // Mineral wool soaked with paraffin.
+ a.save();a.beginPath();a.moveTo(8,-14);a.quadraticCurveTo(40,-22,62,-12);a.lineTo(68,11);a.quadraticCurveTo(38,23,12,16);a.quadraticCurveTo(-3,0,8,-14);a.closePath();a.clip();
+ a.fillStyle=gradient(a,0,-18,0,22,[[0,'#f6f0db'],[.5,'#d9d4b7'],[1,'#c9bd88']]);a.fillRect(-2,-22,80,45);
+ for(let i=0;i<wool.length;i++){const q=wool[i];a.strokeStyle=i%3===0?'#b7ad7c':'#e9e5d2';a.lineWidth=.74;a.beginPath();a.moveTo(q.x-q.r,q.y);a.bezierCurveTo(q.x+q.r,q.y+Math.sin(q.p)*5,q.x-q.r,q.y-5,q.x+q.r,q.y+Math.cos(q.p)*4);a.stroke()}
+ a.restore();
+ // The porcelain chips settle into a shallow bed along the bottom of the boiling tube.
+ const hot=smooth((heat-.23)/.77);
+ if(hot>0){
+  a.save();a.translate(211,16);a.scale(1.8,.52);
+  const halo=a.createRadialGradient(0,0,3,0,0,44);halo.addColorStop(0,'rgba(255,106,36,'+(.42*hot)+')');halo.addColorStop(.55,'rgba(255,144,66,'+(.19*hot)+')');halo.addColorStop(1,'rgba(255,155,67,0)');
+  ellipse(a,0,0,44,44,halo);a.restore()
+ }
+ for(const chip of chips){
+  a.save();a.translate(chip.x,chip.y);a.rotate(chip.a);
+  a.beginPath();for(let k=0;k<chip.verts.length;k++){const q=chip.verts[k],x=Math.cos(q.a)*q.r*chip.r,y=Math.sin(q.a)*q.r*chip.r*.69;k?a.lineTo(x,y):a.moveTo(x,y)}a.closePath();
+  a.fillStyle=chipColor(chip.t,hot);a.strokeStyle=hot>.5?'#c05b33':'#84919a';a.lineWidth=.8;a.fill();a.stroke();
+  a.beginPath();a.moveTo(-4,-3);a.lineTo(4,-4);a.lineTo(2,1);a.strokeStyle=hot>.5?'rgba(255,211,139,.89)':'#f2f2ed';a.lineWidth=1;a.stroke();
+  a.restore();
+ }
+ if(heat>.17){
+  // Wispy illustrative paraffin vapour flows horizontally from wool to the catalyst.
+  const rate=clamp((heat-.17)/.83,0,1);
+  for(let layer=0;layer<3;layer++){
+   for(let i=0;i<15;i++){
+    const u=(clock*(.09+rate*.045)+i/15+layer*.017)%1;
+    const x=57+u*136;
+    const y=-3+Math.sin(u*9-clock*1.65+layer*.8)*(2.8+u*2.2)-layer*2.8;
+    const alpha=Math.sin(u*pi)*rate*(.16-layer*.028);
+    const r=3.7+u*5.3+layer*.9;
+    a.save();a.translate(x,y);a.scale(1.78,.68);
+    const smoke=a.createRadialGradient(0,0,.2,0,0,r);
+    smoke.addColorStop(0,'rgba(111,122,126,'+alpha+')');smoke.addColorStop(.5,'rgba(143,151,154,'+(alpha*.67)+')');smoke.addColorStop(1,'rgba(160,163,164,0)');
+    ellipse(a,0,0,r,r,smoke);a.restore();
+   }
+  }
+  // Smaller products continue through the tube once cracking begins.
+  if(heat>.64){
+   for(let i=0;i<8;i++){
+    const u=(clock*.18+i/8)%1,x=243+u*106,y=-10+Math.sin(clock*1.7+i*2)*5;
+    a.save();a.globalAlpha=Math.sin(u*pi)*rate*.28;
+    const g=a.createRadialGradient(x,y,0,x,y,3.7);g.addColorStop(0,'#8ab5c7');g.addColorStop(1,'#a8c4ce00');ellipse(a,x,y,3.7,2.4,g);a.restore()
+   }
+  }
+ }
+ // Wall reflection and internal glass edge.
+ a.fillStyle=gradient(a,0,-23,0,-10,[[0,'rgba(207,227,235,.6)'],[1,'rgba(255,255,255,0)']]);a.fillRect(5,-23,365,15);
+ a.strokeStyle='rgba(255,255,255,.92)';a.lineWidth=2;a.beginPath();a.moveTo(22,-19);a.lineTo(365,-19);a.stroke();a.restore();
+ a.strokeStyle='#658997';a.lineWidth=1.85;a.stroke(body);
+ a.strokeStyle='#a0b8c3';a.lineWidth=.85;a.beginPath();a.moveTo(22,20);a.lineTo(365,20);a.stroke();
+ // Rubber bung.
+ const bung=new Path2D();bung.moveTo(345,-19);bung.lineTo(374,-23);bung.lineTo(374,23);bung.lineTo(345,19);bung.closePath();
+ a.fillStyle=gradient(a,350,-23,350,23,[[0,'#8e999d'],[.23,'#4f5d65'],[.65,'#667680'],[1,'#434e54']]);a.fill(bung);a.strokeStyle='#56656e';a.lineWidth=1.2;a.stroke(bung);
+ rounded(a,374,-24,6,48,1.5,'#adbfc5','#718994');
+ rounded(a,350,-5,28,10,4,'#e9f3f7','#6c939f',1.1);
+ a.restore();
+}
+const delivery=new Path2D();
+delivery.moveTo(451,126);delivery.lineTo(552,116);delivery.quadraticCurveTo(561,116,569,124);delivery.lineTo(782,350);
+delivery.quadraticCurveTo(796,366,812,366);delivery.lineTo(833,366);delivery.quadraticCurveTo(842,365,842,351);
+function troughBack(){
+ shadow(a,862,431,185,14,.14);
+ // Back wall and side depth, then water.
+ rounded(a,683,279,352,145,10,'#f8fbfc','#95afb9',1.55);
+ a.fillStyle=gradient(a,0,298,0,421,[[0,'#e2f5fc'],[.55,'#c0e8f7'],[1,'#9fd3e4']]);a.fillRect(690,306,338,111);
+ a.fillStyle='#f2fbfe';a.beginPath();a.ellipse(859,306,169,6,0,0,pi*2);a.fill();
+ a.strokeStyle='#89bdce';a.lineWidth=.95;a.beginPath();a.moveTo(690,306);a.lineTo(1028,306);a.stroke();
+}
+function drawDelivery(){
+ a.save();a.lineJoin='round';a.lineCap='round';a.strokeStyle='#6d929f';a.lineWidth=10.5;a.stroke(delivery);
+ a.strokeStyle='#edf7fa';a.lineWidth=7.6;a.stroke(delivery);
+ a.strokeStyle='#bcd9e2';a.lineWidth=2.15;a.stroke(delivery);
+ // Moving (illustrative) gas traces inside the delivery tube.
+ if(heat>.65){
+  const points=[[451,126],[552,116],[569,124],[782,350],[812,366],[833,366],[842,351]];
+  const lens=[];let sum=0;for(let j=0;j<points.length-1;j++){const d=Math.hypot(points[j+1][0]-points[j][0],points[j+1][1]-points[j][1]);lens.push(d);sum+=d}
+  for(let i=0;i<12;i++){let d=((clock*.28+i/12)%1)*sum,idx=0;while(idx<lens.length-1&&d>lens[idx]){d-=lens[idx];idx++}
+   const f=d/lens[idx],x=lerp(points[idx][0],points[idx+1][0],f),y=lerp(points[idx][1],points[idx+1][1],f);
+   ellipse(a,x,y,2.15,1.9,'rgba(58,129,161,.60)');
+  }
+ }
+ a.restore();
+}
+function gasTube(){
+ const left=815,right=869,top=202,bottom=377,mid=(left+right)/2;
+ const vessel=new Path2D();vessel.moveTo(left,bottom);vessel.lineTo(left,top+22);vessel.quadraticCurveTo(left,top,mid,top);vessel.quadraticCurveTo(right,top,right,top+22);vessel.lineTo(right,bottom);
+ const clip=new Path2D(vessel);clip.closePath();
+ const level=top+2+gas*151;
+ a.save();a.clip(clip);
+ a.fillStyle=gradient(a,left,0,right,0,[[0,'#e1eff5'],[.15,'#fff'],[.70,'#fbfdfe'],[1,'#e0edf2']]);a.fillRect(left,top,right-left,bottom-top);
+ a.fillStyle=gradient(a,0,level,0,bottom,[[0,'#d4f0fa'],[.7,'#bbdfec'],[1,'#add4e3']]);a.fillRect(left,level,right-left,bottom-level);
+ if(gas>.005){a.fillStyle='rgba(255,255,255,.8)';a.beginPath();a.ellipse(mid,level,(right-left)/2,3.6,0,0,2*pi);a.fill();a.strokeStyle='#8bb6c7';a.lineWidth=.85;a.stroke()}
+ // Bubbles rise through the remaining water and merge into the gas pocket.
+ for(const b of bubbles){const x=b.x+Math.sin(clock*6+b.phase)*3.2,y=b.y;if(y<level-2)continue;
+   const gr=a.createRadialGradient(x-1.4,y-1.6,.2,x,y,b.r);gr.addColorStop(0,'#ffffff');gr.addColorStop(.35,'#edfbff');gr.addColorStop(.82,'#c3eaf6');gr.addColorStop(1,'#76a8bf');
+   a.beginPath();a.arc(x,y,b.r,0,2*pi);a.fillStyle=gr;a.fill();a.strokeStyle='#73a6b7';a.lineWidth=.6;a.stroke();
+ }
+ glint(a,824,288,5,85,'rgba(255,255,255,.68)');a.restore();
+ a.strokeStyle='#6c919f';a.lineWidth=2.1;a.stroke(vessel);
+ a.beginPath();a.moveTo(left,bottom);a.lineTo(right,bottom);a.strokeStyle='#789ca9';a.lineWidth=1.5;a.stroke();
+ a.beginPath();a.moveTo(left+5,top+26);a.lineTo(left+5,bottom-5);a.strokeStyle='rgba(255,255,255,.9)';a.lineWidth=2;a.stroke();
+}
+function troughFront(){
+ // Very light front pane leaves the apparatus inside the trough readable.
+ rounded(a,683,279,352,145,10,null,'#7c9da9',1.55);
+ const waterTop=306;
+ a.save();a.globalAlpha=.12;a.fillStyle='#b1ddea';a.fillRect(686,waterTop,346,112);a.restore();
+ a.beginPath();a.moveTo(690,waterTop);for(let x=690;x<=1028;x+=6)a.lineTo(x,waterTop+Math.sin(x*.043-clock*.9)*.85);a.strokeStyle='#8cc1d0';a.lineWidth=1.25;a.stroke();
+ for(let i=0;i<6;i++){const y=321+i*15;lines(a,[[700,y],[716,y]],'#aac9d4',.9);lines(a,[[1003,y],[1018,y]],'#aac9d4',.9)}
+ a.beginPath();a.moveTo(687,284);a.lineTo(687,414);a.quadraticCurveTo(687,420,697,420);a.lineTo(1021,420);a.strokeStyle='rgba(255,255,255,.85)';a.lineWidth=2;a.stroke();
+}
+function renderApparatus(){
+ canvasFit(a,A,W,H);
+ // Apparatus is an original diagram with shaded materials, glass and water.
+ troughBack();burner();drawTube();gasTube();drawDelivery();troughFront();
+ label('Mineral wool soaked|in liquid paraffin',46,36,[[125,60],[125,100],[138,144]]);
+ label('Porcelain chips| (catalyst)',245,35,[[312,58],[312,112],[310,159]]);
+ 
+ 
+ label('Product gas',895,157,[[911,170],[911,190],[845,220]]);
+ label('Bunsen burner',202,408,[[276,400],[290,377],[306,340]]);
+ label('Water trough',921,443,[[967,432],[970,413],[981,394]]);
+}
+function atomSprite(carbon){
+ const cv=document.createElement('canvas');cv.width=cv.height=64;const c=cv.getContext('2d'),g=c.createRadialGradient(22,18,0,32,32,31);
+ if(carbon){g.addColorStop(0,'#71808b');g.addColorStop(.43,'#35414a');g.addColorStop(1,'#101921')}
+ else{g.addColorStop(0,'#fff');g.addColorStop(.54,'#f9fbfc');g.addColorStop(1,'#b6c2ca')}
+ c.fillStyle=g;c.strokeStyle=carbon?'#65737c':'#a1afb8';c.lineWidth=1.7;c.beginPath();c.arc(32,32,29.6,0,2*pi);c.fill();c.stroke();return cv
+}
+const C=atomSprite(true),Hatom=atomSprite(false);
+// GCSE displayed structural formula: all C and H atoms are letters and every bond is drawn.
+function displayedMolecule(c,n,alkene,x,y,s,alpha=1,breaking=-1){
+ const atoms=[],bonds=[],carbons=[],orders=Array(n-1).fill(1),spacing=4.12,hydrogenDistance=3.25;
+ if(alkene)orders[0]=2;
+ for(let i=0;i<n;i++){
+  const atom={x:(i-(n-1)/2)*spacing,y:0,symbol:'C'};atoms.push(atom);carbons.push(atom)
+ }
+ for(let i=0;i<n-1;i++)bonds.push({a:carbons[i],b:carbons[i+1],order:orders[i],cut:i===breaking});
+ for(let i=0;i<n;i++){
+  const q=carbons[i],count=4-(i>0?orders[i-1]:0)-(i<n-1?orders[i]:0);
+  const coords=[];
+  if(count>=1)coords.push([0,-hydrogenDistance]);
+  if(count>=2)coords.push([0,hydrogenDistance]);
+  if(count===3)coords.push([i===0?-hydrogenDistance:hydrogenDistance,0]);
+  for(const [dx,dy] of coords){
+    const h={x:q.x+dx,y:q.y+dy,symbol:'H'};atoms.push(h);bonds.push({a:q,b:h,order:1})
+  }
+ }
+ c.save();c.translate(x,y-3.5);c.scale(s*1.1,s*1.1);c.globalAlpha=alpha;
+ c.lineJoin='round';c.lineCap='round';
+ for(const b of bonds){
+  const dx=b.b.x-b.a.x,dy=b.b.y-b.a.y,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
+  const trim=1.07,offs=b.order===2?[-.47,.47]:[0];
+  c.strokeStyle=b.cut?'#e36e2d':b.order===2?'#216780':'#354550';
+  c.lineWidth=b.cut?.42:.25;
+  for(const o of offs){
+   c.beginPath();c.moveTo(b.a.x+ux*trim-uy*o,b.a.y+uy*trim+ux*o);
+   c.lineTo(b.b.x-ux*trim-uy*o,b.b.y-uy*trim+ux*o);c.stroke()
+  }
+ }
+ c.fillStyle='#20323d';c.textAlign='center';c.textBaseline='middle';c.font='600 2.75px Inter, Segoe UI, sans-serif';
+ for(const q of atoms)c.fillText(q.symbol,q.x,q.y+.08);
+ c.restore()
+}
+function molecule(c,n,alkene,x,y,s,phase,alpha=1,angle=0,breaking=-1){
+ if(displayed){displayedMolecule(c,n,alkene,x,y,s,alpha,breaking);return}
+ const carb=[{x:0,y:0}],bonds=[],hyd=[],orders=Array(n-1).fill(1);
+ if(alkene)orders[0]=2;
+ for(let i=0;i<n-1;i++){const ang=(i%2===0?.40:-.40)+.16*Math.sin(phase+i*.55);const l=orders[i]===2?3.45:3.8;carb.push({x:carb[i].x+l*Math.cos(ang),y:carb[i].y+l*Math.sin(ang)})}
+ const center={x:(carb[0].x+carb[n-1].x)/2,y:(carb[0].y+carb[n-1].y)/2};
+ for(const q of carb){q.x-=center.x;q.y-=center.y}
+ for(let i=0;i<n-1;i++)bonds.push({a:carb[i],b:carb[i+1],order:orders[i],cut:i===breaking});
+ for(let i=0;i<n;i++){
+  const q=carb[i],angles=[];let count=4;
+  if(i>0){angles.push(Math.atan2(carb[i-1].y-q.y,carb[i-1].x-q.x));count-=orders[i-1]}
+  if(i<n-1){angles.push(Math.atan2(carb[i+1].y-q.y,carb[i+1].x-q.x));count-=orders[i]}
+  // Place every hydrogen in the widest available angular gap: exact atom count for each valence.
+  for(let j=0;j<count;j++){
+   let best=0,gap=-1;for(let k=0;k<48;k++){const test=k*2*pi/48;const d=Math.min(...angles.map(a=>Math.abs(Math.atan2(Math.sin(test-a),Math.cos(test-a)))));if(d>gap){gap=d;best=test}}
+   angles.push(best);const h={x:q.x+2.22*Math.cos(best),y:q.y+2.22*Math.sin(best)};hyd.push(h);bonds.push({a:q,b:h,order:1,h:true})
+  }
+ }
+ c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s);c.globalAlpha=alpha;c.lineCap='round';
+ for(const b of bonds){
+  const dx=b.b.x-b.a.x,dy=b.b.y-b.a.y,len=Math.hypot(dx,dy);
+  c.strokeStyle=b.cut?'#e36e2d':b.order===2?'#3c7188':'#838e96';c.lineWidth=b.cut?.85:b.order===2?.41:.49;
+  const w=b.order===2?[-.47,.47]:[0];
+  for(const o of w){c.beginPath();c.moveTo(b.a.x-dy/len*o,b.a.y+dx/len*o);c.lineTo(b.b.x-dy/len*o,b.b.y+dx/len*o);c.stroke()}
+ }
+ for(const q of hyd)c.drawImage(Hatom,q.x-.91,q.y-.91,1.82,1.82);
+ for(const q of carb)c.drawImage(C,q.x-1.37,q.y-1.37,2.74,2.74);
+ c.restore()
+}
+const microChips=Array.from({length:19},(_,i)=>({
+ x:i<13?346+i*28:370+(i-13)*55, y:i<13?152:139,
+ rx:14+rng(-2,3),ry:8+rng(-1,3),a:rng(-.38,.38),t:rng(0,1),
+ shape:Array.from({length:6},(_,j)=>({a:j*pi/3+rng(-.12,.12),r:rng(.77,1.12)}))
+}));
+function renderMolecular(){
+ canvasFit(m,M,1080,170);
+ const reaction=heat>.64,hot=smooth((heat-.23)/.77);
+ // The catalyst is a bed at the bottom of the tube, not a ceiling.
+ if(hot>0){
+  m.save();m.translate(514,149);m.scale(3.65,.64);
+  const g=m.createRadialGradient(0,0,3,0,0,56);
+  g.addColorStop(0,'rgba(250,126,45,'+(.32*hot)+')');g.addColorStop(.52,'rgba(251,155,65,'+(.19*hot)+')');g.addColorStop(1,'rgba(251,155,65,0)');
+  ellipse(m,0,0,56,56,g);m.restore()
+ }
+ for(const chip of microChips){
+  m.save();m.translate(chip.x,chip.y);m.rotate(chip.a);
+  m.beginPath();for(let i=0;i<chip.shape.length;i++){const q=chip.shape[i],x=Math.cos(q.a)*q.r*chip.rx,y=Math.sin(q.a)*q.r*chip.ry;i?m.lineTo(x,y):m.moveTo(x,y)}m.closePath();
+  m.fillStyle=chipColor(chip.t,hot);m.strokeStyle=hot>.5?'#c55c33':'#929da3';m.lineWidth=.8;m.fill();m.stroke();
+  lines(m,[[-7,-2],[1,-5],[7,-2]],hot>.5?'#ffb973':'#f1f2f0',1.2);m.restore()
+ }
+ text(m,'Long-chain alkane',205,13,14,'#344b59',700,'center');
+ text(m,'Porcelain catalyst',515,13,14,heat>.64?'#a65325':'#6e8290',700,'center');
+ text(m,'Shorter hydrocarbons',860,13,14,'#344b59',700,'center');
+ const scale=4.65;
+ if(!reaction&&cycle<.05){
+  molecule(m,example.total,false,198,77,scale,clock*.6,1,.035*Math.sin(clock*.7));
+  text(m,'Waiting for the catalyst to heat up',515,75,13,'#778b96',500,'center');
+  return;
+ }
+ const t=cycle,breakTime=3.45,p=example.total-example.small;
+ if(t<breakTime){
+  const approach=smooth(t/2.65),fall=smooth((t-.8)/1.85);
+  const x=lerp(185,510,approach);
+  const y=lerp(56,117,fall)+(t<2.65?Math.sin(t*4)*2*(1-fall):-Math.sin(clamp((t-2.65)/.8,0,1)*pi)*2);
+  const angle=lerp(.03*Math.sin(clock*1.65),0,fall);
+  molecule(m,example.total,false,x,y,scale,clock*1.9,1,angle,t>2.9?p-1:-1);
+  if(t>=2.65)text(m,'On the hot catalyst',510,65,12,'#a85428',650,'center');
+ }else{
+  const split=smooth((t-breakTime)/.52),lift=smooth((t-breakTime)/1.25),v=smooth((t-breakTime-.6)/2.6);
+  const step=(displayed?4.12*1.1:3.6)*scale;
+  const start1=510-example.small*step/2,start2=510+p*step/2;
+  const x1=lerp(start1,792,v)-5*(1-v)*split,x2=lerp(start2,930,v)+5*(1-v)*split;
+  const y1=lerp(117,58,lift),y2=lerp(117,115,lift);
+  // The second smaller fragment is an alkene: its double bond and exact H count are visible.
+  if(t<breakTime+.82){
+   const glow=1-smooth((t-breakTime)/.82);
+   const bx=(start1+start2)/2;
+   const g=m.createRadialGradient(bx,117,0,bx,117,27);
+   g.addColorStop(0,'rgba(242,124,48,'+(.43*glow)+')');g.addColorStop(1,'rgba(242,124,48,0)');ellipse(m,bx,117,27,27,g);
+  }
+  molecule(m,p,false,x1,y1,scale,clock*1.9+.5,1,-.055*Math.sin(clock*.9)*lift);
+  molecule(m,example.small,true,x2,y2,scale,clock*1.8,1,.07*Math.sin(clock)*lift);
+  if(t<breakTime+.92)text(m,'C–C bond breaks',510,82,12,'#a65325',700,'center');
+  if(v>.55){
+   text(m,'Alkane',x1,displayed?y1+27:y1-25,12,'#4d6877',650,'center');
+   text(m,'Alkene: C=C',x2,displayed?y2+27:y2-25,12,'#387795',650,'center');
+  }
+ }
+}
+function update(dt){
+ clock+=dt;
+ if(flame)heat=Math.min(1,heat+dt*.27);else heat=Math.max(0,heat-dt*.12);
+ const active=heat>.64;
+ if(active&&gas<.999){
+  bubbleTimer+=dt;
+  const interval=lerp(.78,.35,clamp((heat-.64)/.36,0,1));
+  if(bubbleTimer>interval){bubbleTimer=0;bubbles.push({x:842+rng(-8,8),y:350,r:rng(3,5.3),speed:rng(38,58),phase:rng(0,2*pi)})}
+ }
+ for(const b of bubbles)b.y-=b.speed*dt;
+ const level=204+gas*151;
+ bubbles=bubbles.filter(b=>{if(b.y-b.r<=level){gas=Math.min(1,gas+.015);return false}return b.y>205});
+ if(active){
+  cycle+=dt;
+  if(cycle>=7.1){cycle=0;nextExample();reacted=true}
+ }else if(heat<.30){cycle=0;reacted=false}
+}
+function setBurner(on){
+ flame=on;$('burner').textContent=on?'Turn Bunsen off':'Light Bunsen';$('burner').classList.toggle('active',on);$('burner').setAttribute('aria-pressed',on?'true':'false');
+}
+function readouts(){
+ const hot=heat>.64,tag=$('status');
+ $('heatbar').style.width=Math.round(heat*100)+'%';
+ $('heatText').textContent=heat>.64?'Hot':heat>.15?'Warming':'Cold';
+ tag.textContent=gas>=.999?'Collection full':hot?'Cracking':flame?'Heating':heat>.15?'Cooling':'Ready';
+ tag.className='status'+(hot?' hot':flame?' warm':'');
+ $('statusText').textContent=gas>=.999?'Collection tube full. Reset to repeat the demonstration.':hot?'Paraffin vapour passes over the hot catalyst; products collect as gas.':flame?'The porcelain chips are heating up.':heat>.15?'The catalyst is cooling.':'Heat the porcelain chips to begin the demonstration.';
+}
+$('burner').addEventListener('click',()=>setBurner(!flame));
+$('structureToggle').addEventListener('click',()=>{displayed=!displayed;const b=$('structureToggle');b.textContent=displayed?'Show ball-and-stick':'Show displayed formula';b.setAttribute('aria-pressed',String(displayed));$('atomLegend').hidden=displayed});
+$('formulaToggle').addEventListener('click',()=>{const row=$('equationRow'),show=row.hidden;row.hidden=!show;$('formulaToggle').textContent=show?'Hide equation':'Show equation';$('formulaToggle').setAttribute('aria-pressed',String(show))});
+$('reset').addEventListener('click',()=>{setBurner(false);heat=0;gas=0;cycle=0;clock=0;bubbleTimer=0;bubbles=[];reacted=false;example={total:12,small:4};updateEquation();readouts()});
+function frame(t){const dt=last?Math.min(.06,(t-last)/1000):0;last=t;update(dt);renderApparatus();renderMolecular();readouts();requestAnimationFrame(frame)}
+readouts();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
