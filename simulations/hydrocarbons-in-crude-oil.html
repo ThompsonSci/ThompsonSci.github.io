@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hydrocarbons in crude oil</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--panel:#ffffff;--edge:#d8dfe5;--muted:#52616e;--text:#18232c;--gold:#996516;
+  font-family:Inter,Segoe UI,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#ffffff;color:var(--text);min-height:100dvh}
+main{max-width:1440px;margin:auto;padding:clamp(16px,3vw,40px)}
+header{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:22px}
+h1{font-size:clamp(28px,4vw,46px);font-weight:700;letter-spacing:-.04em;line-height:1.06;margin:0 0 8px}
+header p{margin:0;color:var(--muted);font-size:clamp(14px,1.5vw,17px)}
+.chip{white-space:nowrap;color:#f1c590;font-size:12px;font-weight:700;letter-spacing:.09em;border:1px solid #574631;background:#30271f;padding:8px 12px;border-radius:8px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;align-items:stretch}
+.viewer{border:1px solid var(--edge);background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 8px 30px #2535420c;min-width:0}
+.stage{position:relative;height:clamp(350px,62vh,660px);background:#ffffff;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:zoom-in}
+.stage-top{position:absolute;top:17px;left:18px;right:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
+.viewtag{padding:8px 11px;background:#fffffff2;border:1px solid #d4dde3;border-radius:8px;font-size:12px;font-weight:700;color:#3a4b57}
+.zoomread{font:600 13px ui-monospace,Consolas,monospace;color:#6b4818;background:#fffffff2;padding:8px 11px;border-radius:8px; border:1px solid #d4dde3}
+.hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:12px;background:#fffffff2;color:#445560;padding:8px 13px;border-radius:20px;white-space:nowrap;pointer-events:none;transition:opacity .25s;border:1px solid #d4dde3}
+.controls{padding:16px 18px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--edge);background:#f7f9fa}
+button{border:1px solid #cbd5dd;background:#ffffff;color:var(--text);font-family:inherit;font-size:14px;font-weight:600;border-radius:9px;padding:9px 13px;cursor:pointer;min-height:40px;transition:background .15s,border-color .15s}
+button:hover{background:#e9eef1;border-color:#93a3af}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid #edb46f;outline-offset:3px}
+.square{width:43px;padding:0;font-size:24px;line-height:1}
+.rangebox{flex:1;min-width:95px}
+.rangebox label{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px}
+input[type=range]{width:100%;display:block;margin:0;accent-color:var(--gold);height:18px;cursor:pointer}
+#motion{min-width:83px}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:19px}
+.card h2{font-size:18px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
+.card p{font-size:14px;line-height:1.5;color:var(--muted);margin:0}
+.legend{display:flex;gap:18px;align-items:center;margin-top:16px}
+.legend span{display:flex;align-items:center;gap:7px;font-size:13px;color:#34434e}
+.atom{width:15px;height:15px;border-radius:50%;position:relative;display:inline-block}
+.carbon{background:radial-gradient(circle at 30% 28%,#626a71,#111820 55%,#080d13);border:1px solid #8f9ba6}
+.hydrogen{width:12px;height:12px;background:radial-gradient(circle at 30% 28%,#fff,#c9d1da 65%,#9ba6b0);border:1px solid #939fa8}
+.inspect{flex:0 0 auto}
+.formula{font-size:32px;font-weight:700;letter-spacing:-.03em;margin:8px 0 1px;color:#8d5b1b;font-variant-numeric:tabular-nums;line-height:1.15}
+.small{font-size:12px;color:var(--muted);line-height:1.4}
+#samplePreview{display:block;width:100%;height:76px;background:#f8fafb;border:1px solid #d9e0e5;border-radius:9px;margin:12px 0;cursor:default;touch-action:auto}
+#selectionInfo{display:none}
+.atom-counts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:11px 0}
+.count{padding:10px 8px;border-radius:9px;background:#f5f7f9;border:1px solid #dbe2e7}
+.count b{display:block;font-size:21px;line-height:1.1}
+.count small{font-size:11px;color:#566575}
+.note{font-size:12px;color:#5c6c79;line-height:1.45;margin:0 2px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr}.stage{height:clamp(330px,55vh,560px)}.note{grid-column:1/-1}}
+@media(max-width:530px){main{padding:12px}header{align-items:start}.chip{display:none}aside{display:flex}.controls{gap:7px;padding:12px 9px}.controls button{min-width:35px;padding:8px}.controls #reset{font-size:12px}#motion{min-width:60px;font-size:12px}.square{font-size:21px;padding:0}.stage{height:400px}.stage-top{top:12px;left:12px;right:12px}.hint{font-size:11px;max-width:92%;white-space:normal;text-align:center}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Hydrocarbons in crude oil</h1><p>Look inside a drop of crude oil to discover its mixture of molecules.</p></div>
+
+</header>
+<div class="layout">
+<section class="viewer" aria-label="Interactive crude oil simulation">
+<div class="stage" id="stage">
+<canvas id="scene" aria-label="Magnified view of a drop of crude oil and moving hydrocarbon molecules"></canvas>
+<div class="stage-top"><span class="viewtag" id="viewtag">Crude oil droplet</span><span class="zoomread" id="zoomread">1.0×</span></div>
+<div class="hint" id="hint">Click the drop or use the zoom controls</div>
+</div>
+<div class="controls">
+<button class="square" id="minus" aria-label="Zoom out">−</button>
+<div class="rangebox">
+<label for="zoom"><span>Droplet</span><span>Molecules</span></label>
+<input id="zoom" type="range" min="0" max="100" step="1" value="0" aria-label="Zoom from droplet to molecule view">
+</div>
+<button class="square" id="plus" aria-label="Zoom in">+</button>
+<button id="motion" aria-label="Pause molecular motion">Pause</button>
+<button id="reset">Reset</button>
+</div>
+</section>
+<aside>
+<section class="card">
+<h2>A mixture, not a compound</h2>
+<p>Crude oil contains many different hydrocarbons. Each hydrocarbon is made of carbon and hydrogen atoms only.</p>
+<div class="legend"><span><i class="atom carbon"></i>Carbon</span><span><i class="atom hydrogen"></i>Hydrogen</span></div>
+</section>
+<section class="card inspect">
+<h2 id="inspectTitle">Look closer</h2>
+<div id="unselected"><p>Zoom into the droplet, then click a molecule to examine its carbon chain and molecular formula.</p></div>
+<div id="selectionInfo">
+<p id="sampleName">Alkane</p>
+<div class="formula" id="formula"></div>
+<canvas id="samplePreview" aria-label="Selected hydrocarbon molecule"></canvas>
+<div class="atom-counts"><div class="count"><b id="cCount"></b><small>Carbon atoms</small></div><div class="count"><b id="hCount"></b><small>Hydrogen atoms</small></div></div>
+<p>One example of a hydrocarbon molecule in crude oil.</p>
+</div>
+</section>
+<p class="note">This model represents a mixture of straight-chain alkanes. Real crude oil contains additional types of hydrocarbon and other compounds. Molecular sizes and motion are illustrative; the display is not to scale.</p>
+</aside>
+</div>
+</main>
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('scene'),ctx=canvas.getContext('2d'),stage=$('stage'),preview=$('samplePreview');
+const slider=$('zoom'),tag=$('viewtag'),read=$('zoomread'),hint=$('hint');
+let W=1,H=1,dpr=1,last=0,simTime=0,target=0,zoom=0,paused=false,selected=null;
+let cameraX=0,cameraY=0,targetX=0,targetY=0;
+const MAX_Z=7.8;
+const oil=new Path2D();
+oil.moveTo(0,-171);
+oil.bezierCurveTo(27,-123,145,-20,151,57);
+oil.bezierCurveTo(159,134,94,176,0,178);
+oil.bezierCurveTo(-94,176,-159,134,-151,57);
+oil.bezierCurveTo(-145,-20,-27,-123,0,-171);oil.closePath();
+const rand=()=>Math.random();
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const smooth=(a,b,v)=>{const x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x)};
+const scaleFor=z=>Math.pow(MAX_Z,z);
+const names={4:'Butane',5:'Pentane',6:'Hexane',7:'Heptane',8:'Octane',9:'Nonane',10:'Decane',11:'Undecane',12:'Dodecane',13:'Tridecane',14:'Tetradecane',15:'Pentadecane',16:'Hexadecane',17:'Heptadecane',18:'Octadecane',19:'Nonadecane',20:'Eicosane',21:'Heneicosane',22:'Docosane'};
+const subscript=n=>String(n).replace(/\d/g,x=>'₀₁₂₃₄₅₆₇₈₉'[+x]);
+const moleculeShapes=new Map();
+function geometry(n,m=null){
+ if(!m&&moleculeShapes.has(n))return moleculeShapes.get(n);
+ const carbons=[{x:0,y:0}],hydrogens=[],bonds=[],angles=[];
+ const spacing=3.9;
+ for(let i=0;i<n-1;i++){
+   const u=(i+.5)/Math.max(n-1,1);
+   // Bond rotations change the overall shape without stretching the C-C bonds.
+   const flex=m?m.bend*(.65*Math.sin(u*3.2+m.bendPhase+simTime*m.flexSpeed)
+      +.35*Math.sin(u*6.9-m.bendPhase+simTime*m.flexSpeed*.61)):0;
+   const a=(i%2===0?.43:-.43)+flex;
+   angles.push(a);
+   const c=carbons[i];carbons.push({x:c.x+Math.cos(a)*spacing,y:c.y+Math.sin(a)*spacing});
+ }
+ const mid=carbons[Math.floor((n-1)/2)];
+ const mx=n%2?mid.x:(mid.x+carbons[n/2].x)/2,my=n%2?mid.y:(mid.y+carbons[n/2].y)/2;
+ for(const c of carbons){c.x-=mx;c.y-=my}
+ for(let i=1;i<n;i++)bonds.push([carbons[i-1],carbons[i]]);
+ for(let i=0;i<n;i++){
+   const c=carbons[i],up=i%2===0?-1:1;
+   let a=i===0?angles[0]-.43:i===n-1?angles[n-2]-(n%2===0?.43:-.43):(angles[i-1]+angles[i])/2;
+   const co=Math.cos(a),si=Math.sin(a);
+   const directions=[[-.77,up*1.96],[.77,up*1.96]];
+   if(i===0)directions.push([-2.15,-up*.4]);
+   if(i===n-1)directions.push([2.15,-up*.4]);
+   for(const [dx,dy] of directions){
+     const h={x:c.x+dx*co-dy*si,y:c.y+dx*si+dy*co};
+     hydrogens.push(h);bonds.push([c,h])
+   }
+ }
+ const g={carbons,hydrogens,bonds,width:(n-1)*spacing+5.8};
+ if(!m)moleculeShapes.set(n,g);return g;
+}
+const molecules=[];
+// Three overlapping planes give the liquid visual depth without hiding the foreground chains.
+const layers=[
+ {stepX:16,stepY:15,scale:.61,alpha:.18,speed:.60},
+ {stepX:21,stepY:18,scale:.78,alpha:.37,speed:.83},
+ {stepX:25,stepY:20,scale:1,alpha:1,speed:1}
+];
+const lengths=[4,5,5,6,6,7,7,8,8,9,10,10,11,12,13,14,15,16,18,20,22];
+const hitCanvas=document.createElement('canvas').getContext('2d');
+for(let depth=0;depth<layers.length;depth++){
+ const layer=layers[depth];
+ for(let y=-153;y<188;y+=layer.stepY){
+  for(let x=-165;x<170;x+=layer.stepX){
+    const cx=x+(rand()-.5)*layer.stepX*.88,cy=y+(rand()-.5)*layer.stepY*.88;
+    if(!hitCanvas.isPointInPath(oil,cx,cy))continue;
+    const n=lengths[Math.floor(rand()*lengths.length)];
+    const safeN=hitCanvas.isPointInPath(oil,cx-12,cy)&&hitCanvas.isPointInPath(oil,cx+12,cy)?n:Math.min(n,10);
+    molecules.push({x:cx,y:cy,n:safeN,depth,alpha:layer.alpha,scale:layer.scale*(.94+rand()*.12),
+      phase:rand()*Math.PI*2,phase2:rand()*Math.PI*2,angle:rand()*Math.PI*2,
+      spin:(rand()-.5)*.48*layer.speed,speed:(.55+rand()*.75)*layer.speed,
+      dx:3+rand()*5,dy:2.5+rand()*5,bendPhase:rand()*Math.PI*2,
+      bend:(.28+rand()*.58)*Math.min(1,safeN/8),flexSpeed:(.45+rand()*.72)*layer.speed});
+  }
+ }
+}
+function stateOf(m){
+ const t=simTime;
+ return {x:m.x+Math.sin(t*m.speed+m.phase)*m.dx+Math.sin(t*m.speed*.39+m.phase2)*2.5,
+ y:m.y+Math.sin(t*m.speed*.79+m.phase2)*m.dy+Math.cos(t*m.speed*.47+m.phase)*2.2,
+ a:m.angle+Math.sin(t*.57+m.phase2)*.53+t*m.spin};
+}
+// Build atom sprites once; drawing hundreds of moving molecules is then much cheaper.
+function atomSprite(carbon){
+ const sprite=document.createElement('canvas');sprite.width=64;sprite.height=64;
+ const c=sprite.getContext('2d'),g=c.createRadialGradient(22,19,1,32,32,30);
+ if(carbon){g.addColorStop(0,'#69747c');g.addColorStop(.35,'#353e45');g.addColorStop(1,'#10161b')}
+ else{g.addColorStop(0,'#ffffff');g.addColorStop(.55,'#f8f9fa');g.addColorStop(1,'#b7c0c8')}
+ c.fillStyle=g;c.strokeStyle=carbon?'#65717a':'#9ca8b1';c.lineWidth=1.9;
+ c.beginPath();c.arc(32,32,29.7,0,Math.PI*2);c.fill();c.stroke();
+ return sprite;
+}
+const carbonSprite=atomSprite(true),hydrogenSprite=atomSprite(false);
+function drawMolecule(c,n,showSelected=false,m=null){
+ const g=geometry(n,m);
+ if(showSelected){
+  c.save();c.strokeStyle='#bc861b';c.lineWidth=4.1;c.lineCap='round';c.lineJoin='round';
+  c.globalAlpha=.57;c.beginPath();c.moveTo(g.carbons[0].x,g.carbons[0].y);
+  for(let i=1;i<g.carbons.length;i++){c.lineTo(g.carbons[i].x,g.carbons[i].y)}c.stroke();c.restore();
+ }
+ c.strokeStyle='#7b858e';c.lineWidth=.49;c.lineCap='round';
+ c.beginPath();for(const [a,b] of g.bonds){c.moveTo(a.x,a.y);c.lineTo(b.x,b.y)}c.stroke();
+ for(const h of g.hydrogens)c.drawImage(hydrogenSprite,h.x-.91,h.y-.91,1.82,1.82);
+ for(const a of g.carbons)c.drawImage(carbonSprite,a.x-1.34,a.y-1.34,2.68,2.68);
+}
+function resize(){
+ const r=stage.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);
+ W=Math.max(r.width,1);H=Math.max(r.height,1);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+ if(selected)drawPreview(selected.n);
+}
+const baseScale=()=>Math.min(W/420,H/400)*.98;
+function transform(){
+ const scale=baseScale()*scaleFor(zoom);
+ return {scale,ox:W/2-cameraX*scale,oy:H*.51-cameraY*scale};
+}
+function render(){
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const {scale,ox,oy}=transform();
+ ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
+ const reveal=smooth(.16,.5,zoom);
+ if(reveal<.85){
+  ctx.save();
+  ctx.globalAlpha=1-reveal;
+  ctx.scale(1.05,.23);ctx.translate(0,830);
+  const sh=ctx.createRadialGradient(0,0,8,0,0,135);
+  sh.addColorStop(0,'#02050baf');sh.addColorStop(1,'#02050b00');ctx.fillStyle=sh;ctx.fillRect(-136,-136,272,272);
+  ctx.restore();
+ }
+ ctx.save();ctx.clip(oil);
+ const liquid=ctx.createRadialGradient(-54,-10,0,0,54,210);
+ liquid.addColorStop(0,'#ffffff');liquid.addColorStop(.6,'#f4f6f7');liquid.addColorStop(1,'#e1e6e9');
+ ctx.fillStyle=liquid;ctx.fillRect(-170,-190,340,390);
+ if(reveal>.01){
+   const margin=51;
+   const minX=-ox/scale-margin,maxX=(W-ox)/scale+margin,minY=-oy/scale-margin,maxY=(H-oy)/scale+margin;
+   const paint=m=>{
+    const st=stateOf(m);
+    if(st.x<minX||st.x>maxX||st.y<minY||st.y>maxY)return;
+    ctx.save();ctx.translate(st.x,st.y);ctx.rotate(st.a);ctx.scale(m.scale,m.scale);
+    ctx.globalAlpha=m===selected?1:m.alpha;
+    drawMolecule(ctx,m.n,m===selected,m);ctx.restore();
+   };
+   for(const m of molecules)if(m!==selected)paint(m);
+   if(selected)paint(selected);
+ }
+ if(reveal<1){
+  ctx.save();ctx.globalAlpha=1-reveal;
+  const darkness=ctx.createRadialGradient(-66,-53,4,-6,43,195);
+  darkness.addColorStop(0,'#2b3035');darkness.addColorStop(.28,'#13191f');darkness.addColorStop(.72,'#05080c');darkness.addColorStop(1,'#010204');
+  ctx.fillStyle=darkness;ctx.fillRect(-176,-184,352,375);
+  // Soft, rounded reflections on a dark, curved liquid surface.
+  // Paint broad environment light first, then the much smaller glossy highlight.
+  function lightPatch(x,y,angle,rx,ry,stops){
+   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(rx,ry);
+   const g=ctx.createRadialGradient(0,0,0,0,0,1);
+   for(const [at,col] of stops)g.addColorStop(at,col);
+   ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  }
+  lightPatch(-66,-35,.61,47,91,[
+   [0,'#b1c5d84a'],[.34,'#a5b9c335'],[.67,'#8195a51c'],[1,'#8195a500']
+  ]);
+  // A compact, smoothly feathered softbox reflection, set in from the edge.
+  lightPatch(-76,-47,.64,12.7,43,[
+   [0,'#edf4fbdb'],[.22,'#e8f2f9c8'],[.52,'#c4d6e383'],[.78,'#a9c1d42d'],[1,'#a9c1d400']
+  ]);
+  lightPatch(-68,-60,.64,5.2,20,[
+   [0,'#ffffffc7'],[.45,'#f5fbff8c'],[1,'#e9f6ff00']
+  ]);
+  // Faint light from the other side and the lower curved surface.
+  lightPatch(116,67,-.49,17,63,[
+   [0,'#b5c8d72e'],[.5,'#9cabb91c'],[1,'#9cabb900']
+  ]);
+  lightPatch(31,147,.11,77,11,[
+   [0,'#b5c8d71c'],[.6,'#9cabb90e'],[1,'#9cabb900']
+  ]);
+  ctx.restore();
+ }
+ ctx.restore();
+ ctx.strokeStyle=zoom<.3?'#66748266':'#9eabb044';ctx.lineWidth=.8;ctx.stroke(oil);
+ ctx.restore();
+}
+function drawPreview(n){
+ const r=preview.getBoundingClientRect();if(r.width===0)return;
+ const ratio=Math.min(window.devicePixelRatio||1,2);preview.width=Math.round(r.width*ratio);preview.height=Math.round(r.height*ratio);
+ const c=preview.getContext('2d'),w=r.width,h=r.height;
+ c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h);
+ c.translate(w/2,h/2);const s=Math.min((w-18)/geometry(n).width,(h-14)/10);c.scale(s,s);drawMolecule(c,n);
+}
+function setSelected(m){
+ selected=m;
+ $('unselected').style.display=m?'none':'block';
+ $('selectionInfo').style.display=m?'block':'none';
+ $('inspectTitle').textContent=m?'Selected molecule':'Look closer';
+ if(m){
+  $('sampleName').textContent=names[m.n]||'Straight-chain alkane';
+  $('formula').textContent='C'+subscript(m.n)+'H'+subscript(2*m.n+2);
+  $('cCount').textContent=m.n;$('hCount').textContent=2*m.n+2;drawPreview(m.n);
+ }
+}
+function setZoom(z,worldFocus){
+ target=clamp(z,0,1);slider.value=Math.round(target*100);
+ if(target<.12){targetX=0;targetY=0;setSelected(null)}
+ else if(worldFocus){targetX=clamp(worldFocus.x,-78,78);targetY=clamp(worldFocus.y,-55,106)}
+}
+function toWorld(px,py){const t=transform();return {x:(px-t.ox)/t.scale,y:(py-t.oy)/t.scale}}
+function clickAt(px,py){
+ const at=toWorld(px,py);
+ if(zoom<.48){setZoom(Math.max(target+.33,.40),hitCanvas.isPointInPath(oil,at.x,at.y)?at:null);return}
+ if(!hitCanvas.isPointInPath(oil,at.x,at.y))return;
+ let nearest=null,best=Infinity;
+ for(let i=molecules.length-1;i>=0;i--){
+  const m=molecules[i],st=stateOf(m),dx=at.x-st.x,dy=at.y-st.y;
+  if(Math.hypot(dx,dy)>m.scale*(m.n*2.1+7))continue;
+  const co=Math.cos(st.a),si=Math.sin(st.a),lx=(dx*co+dy*si)/m.scale,ly=(-dx*si+dy*co)/m.scale;
+  const g=geometry(m.n,m);
+  let d=Infinity;
+  for(const a of g.carbons)d=Math.min(d,Math.hypot(lx-a.x,ly-a.y)*m.scale);
+  for(const a of g.hydrogens)d=Math.min(d,Math.hypot(lx-a.x,ly-a.y)*m.scale+0.2);
+  // Prefer a sharp foreground molecule where projections overlap.
+  d+=(2-m.depth)*1.1;
+  if(d<5.1&&d<best){best=d;nearest=m}
+ }
+ setSelected(nearest);
+}
+let gesture=null,dragged=false;
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;
+ gesture={x:e.clientX,y:e.clientY,cx:targetX,cy:targetY};dragged=false;canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!gesture||zoom<.45)return;
+ const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+ if(Math.hypot(dx,dy)>5)dragged=true;
+ if(dragged){const s=transform().scale;targetX=clamp(gesture.cx-dx/s,-90,90);targetY=clamp(gesture.cy-dy/s,-62,109);canvas.style.cursor='grabbing'}
+});
+canvas.addEventListener('pointerup',e=>{
+ if(!gesture)return;gesture=null;
+ if(!dragged){const r=canvas.getBoundingClientRect();clickAt(e.clientX-r.left,e.clientY-r.top)}
+});
+canvas.addEventListener('pointercancel',()=>{gesture=null;dragged=false});
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault();const r=canvas.getBoundingClientRect();
+ const at=toWorld(e.clientX-r.left,e.clientY-r.top);
+ setZoom(target+clamp(-e.deltaY*.0015,-.18,.18),e.deltaY<0&&hitCanvas.isPointInPath(oil,at.x,at.y)?at:null);
+},{passive:false});
+slider.addEventListener('input',()=>setZoom(+slider.value/100));
+$('minus').addEventListener('click',()=>setZoom(target-.18));
+$('plus').addEventListener('click',()=>setZoom(target+.18));
+$('reset').addEventListener('click',()=>{setZoom(0);paused=false;$('motion').textContent='Pause';$('motion').setAttribute('aria-label','Pause molecular motion');});
+$('motion').addEventListener('click',()=>{
+ paused=!paused;$('motion').textContent=paused?'Play':'Pause';$('motion').setAttribute('aria-label',paused?'Resume molecular motion':'Pause molecular motion');
+});
+function loop(t){
+ const dt=last?Math.min((t-last)/1000,.06):0;last=t;
+ const interp=1-Math.exp(-dt*9);
+ zoom+=(target-zoom)*interp;cameraX+=(targetX-cameraX)*interp;cameraY+=(targetY-cameraY)*interp;
+ if(Math.abs(target-zoom)<.0001)zoom=target;
+ if(!paused)simTime+=dt;
+ read.textContent=scaleFor(zoom).toFixed(1)+'×';
+ tag.textContent=zoom<.25?'Crude oil droplet':zoom<.48?'Magnifying the droplet':'Molecular view';
+ hint.textContent=zoom<.48?'Click the drop or use the zoom controls':'Click a molecule to inspect it · Drag to explore';
+ if(!dragged||!gesture)canvas.style.cursor=zoom<.48?'zoom-in':'crosshair';
+ render();requestAnimationFrame(loop);
+}
+window.addEventListener('resize',resize);
+new ResizeObserver(resize).observe(stage);
+resize();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+
