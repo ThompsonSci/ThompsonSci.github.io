@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haber process – ammonia plant challenge</title>
+<style>
+:root{
+ --text:#1b2639;--muted:#566274;--line:#d7dde5;--navy:#233f73;--navy-hover:#162c55;
+ --panel:#fff;--wash:#f2f4f7;--blue:#315b91;--amber:#a46418;--green:#22643d;--red:#ae3939;
+ font-family:Inter,Segoe UI,system-ui,sans-serif;color-scheme:light
+}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f5f6f8;color:var(--text)}main{max-width:1450px;margin:auto;padding:clamp(14px,2.7vw,34px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:23px;padding:0 0 18px;border-bottom:1px solid var(--line)}h1{margin:0 0 5px;font-size:clamp(30px,3.5vw,45px);font-weight:780;letter-spacing:-.04em;line-height:1.1}
+header p{margin:0;color:var(--muted);font-size:15px;max-width:650px}.reaction{text-align:right;white-space:nowrap;padding:12px 20px;border-radius:9px;background:#233653;color:#fff;border:1px solid #233653}
+.reaction strong{display:block;font-size:clamp(19px,2.3vw,28px);font-weight:720}.reaction small{display:block;font-size:11px;color:#c8d5e8;margin-top:3px}
+.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:17px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 3px 12px #19263d0d;overflow:hidden}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 17px 12px}.head h2{color:#243956;font-size:18px;font-weight:730;letter-spacing:-.02em;margin:0}.head p{margin:3px 0 0;color:var(--muted);font-size:12px}.control-body{padding:0 17px 16px}
+.control{display:block;padding:12px 0;border-top:1px solid #e4e8ee}.control-title{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px}
+.control-title label{font-size:13px;font-weight:720}.value{font-size:13px;font-weight:700;color:#9a5b16;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--navy);height:17px;cursor:pointer;margin:0;display:block}
+.range-end{display:flex;justify-content:space-between;font-size:10px;color:#647084;margin-top:4px}
+.switch{appearance:none;width:43px;height:24px;border-radius:999px;background:#afb8c5;cursor:pointer;position:relative;transition:background .14s;margin:0;vertical-align:middle;flex:0 0 auto}.switch:before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #3448;transition:transform .14s}.switch:checked{background:#344b78}.switch:checked:before{transform:translateX(19px)}.switch:disabled{opacity:.5;cursor:default}.switch-group{display:flex;gap:9px;align-items:center}.toggle-control{padding:9px 0}.toggle-control .control-title{margin-bottom:3px}.control p{font-size:11px;color:var(--muted);margin:4px 0 0;line-height:1.28}
+select{width:100%;border:1px solid #cbd3df;border-radius:8px;background:#fafbfc;color:#27364e;font:600 13px Inter,Segoe UI,system-ui,sans-serif;padding:9px 11px;cursor:pointer}
+button{background:white;color:#26364e;border:1px solid #c8d0dc;padding:9px 13px;border-radius:8px;font:650 13px Inter,Segoe UI,system-ui,sans-serif;cursor:pointer;min-height:38px;white-space:nowrap}button:hover:not(:disabled){background:#eef1f6}button:active:not(:disabled){transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a8bce2;outline-offset:3px}
+.primary{background:var(--navy);box-shadow:0 2px 4px #152b4933;border-color:var(--navy);color:white}.primary:hover:not(:disabled){background:var(--navy-hover)}
+.buttons{display:flex;gap:8px;margin:0 0 10px}.buttons .primary{flex:1}.buttons button{font-size:13px}
+.right{display:flex;flex-direction:column;gap:15px;min-width:0}.plant-stage{height:clamp(270px,36vh,365px);position:relative;background:radial-gradient(ellipse at center,#f3f5f8,#fff 75%)}
+#plant{width:100%;height:100%;display:block}.state{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#566477;background:#eef1f5;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.state:before{content:"";width:7px;height:7px;border-radius:50%;background:#8794a7}.state.running{background:#fff3dc;color:#8a5411}.state.running:before{background:#c37e23;box-shadow:0 0 0 3px #d58b322b}.state.complete{background:#eaf3ea;color:#25643b}.state.complete:before{background:#4b8850}.state.failed{background:#fbe7e1;color:#a42b26}.state.failed:before{background:#d64b3f}.track.failed #shiftBar{background:#c94d39}
+.shift{padding:10px 17px 13px;border-top:1px solid var(--line);background:#f4f6f9}.shift-title{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 7px;font-size:11px;color:#58677b;font-weight:650}
+#shiftClock{font-variant-numeric:tabular-nums;font-weight:740;color:#2d446f}.track{height:8px;background:#dce2eb;border-radius:9px;overflow:hidden}#shiftBar{width:0;height:100%;background:linear-gradient(90deg,#bf7b25,#d9983f);border-radius:9px;transition:width .05s linear}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.metric{padding:15px 12px;background:#fff;min-height:86px;display:flex;flex-direction:column;justify-content:center;gap:4px}.metric-label{font-size:11px;font-weight:660;color:#566477;line-height:1.35}.metric-value{display:block;font-size:clamp(18px,2.25vw,28px);font-weight:730;font-variant-numeric:tabular-nums;letter-spacing:-.035em;line-height:1.15;white-space:nowrap}
+.metric small{font-size:10px;color:#637084}.metric.profit{background:#edf5ec;box-shadow:inset 0 3px 0 #6f966f}.metric.profit .metric-value{color:#22643d}.metric.profit.loss{background:#faeeeb;box-shadow:inset 0 3px 0 #be5650}.metric.profit.loss .metric-value{color:#ae3939}.metric.preview{background:#f4f6f9}.metric.preview .metric-value{color:#263d63}
+.cost-breakdown{border-top:1px solid var(--line);background:#fff}.cost-breakdown summary{cursor:pointer;padding:11px 17px;color:#33496d;font-size:13px;font-weight:700}.cost-breakdown summary:hover{background:#f0f3f7}.cost-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}.cost-item{padding:10px 12px;background:#fff;font-size:11px;color:#566274}.cost-item b{display:block;font-size:15px;color:#27374f;font-variant-numeric:tabular-nums;margin-top:3px}.cost-item.repair b{color:#ae3939}.fail-row{background:#fff0ec}.monitor-note{padding:9px 16px;background:#f4f6f9;border-top:1px solid var(--line);font-size:11px;color:#56677b;line-height:1.5}
+#historyPanel{margin-top:0}.history-actions{display:flex;gap:8px;align-items:center}.history-actions button{font-size:12px;min-height:34px}
+.history-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.best{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;background:#edf5ec;color:#28633e;border-radius:7px;padding:6px 9px;white-space:nowrap}
+.table-wrap{border-top:1px solid var(--line);overflow:auto;max-height:340px}table{width:100%;border-collapse:collapse;text-align:right;font-size:12px;white-space:nowrap}thead{position:sticky;top:0;background:#edf0f5;z-index:1}th{font-size:10px;line-height:1.2;color:#586579;text-transform:uppercase;letter-spacing:.03em;text-align:right;padding:11px 9px}td{padding:9px 10px;border-top:1px solid #e8ebf1;font-variant-numeric:tabular-nums;color:#344157}th:first-child,td:first-child{text-align:left;padding-left:17px}td:last-child,th:last-child{padding-right:17px}
+tbody tr.best-row{background:#edf5ec}tbody tr:hover{background:#f0f3f8}.pos{color:var(--green);font-weight:700}.neg{color:var(--red);font-weight:700}
+.empty{padding:22px;color:var(--muted);text-align:center;font-size:13px}.science-note{margin:14px 3px 0;color:#607084;font-size:11px;line-height:1.5}
+@media(max-width:1080px){.layout{grid-template-columns:285px minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{min-height:66px;padding:10px 14px}.metric-value{font-size:23px}}
+@media(max-width:750px){main{padding:12px}header{align-items:start;flex-direction:column;gap:10px}.reaction{text-align:left}.layout{grid-template-columns:1fr}.control-body{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.buttons{grid-column:1/-1}.plant-stage{height:280px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.head{padding:13px}.history-actions{flex-wrap:wrap}.history-top{min-width:0}.metric-value{font-size:21px}}
+@media(max-width:380px){.control-body{grid-template-columns:1fr}.metric-value{font-size:19px}.reaction strong{font-size:22px}.plant-stage{height:250px}}
+
+.layout{grid-template-areas:"controls right" "challenges right";grid-template-rows:auto 1fr}
+.operating-panel{grid-area:controls}.right{grid-area:right}.challenge-panel{grid-area:challenges}
+.challenge-panel .head{padding-bottom:8px}.challenge-count{font-size:13px;font-weight:760;color:#314d78;background:#edf1f7;padding:6px 9px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.challenge-track{height:5px;background:#e5e9f0;border-radius:6px;margin:0 17px;overflow:hidden}.challenge-track>div{width:0;height:100%;background:#b67a28;transition:width .2s}
+.challenge-intro{font-size:11px;color:var(--muted);line-height:1.45;padding:0 17px;margin:10px 0}
+.challenge-list{padding:0 12px 5px 17px;max-height:clamp(180px,23vh,235px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#9aa9bd #f0f3f7;border-bottom:1px solid var(--line)}.challenge{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid #e3e8ef;line-height:1.3}
+.challenge input{appearance:none;width:18px;height:18px;flex:0 0 18px;border:1.5px solid #a9b4c5;border-radius:4px;background:#fff;position:relative;margin:1px 0 0;cursor:pointer}
+.challenge input:disabled{cursor:default}.challenge input:checked{background:#31507c;border-color:#31507c}
+.challenge input:checked:after{position:absolute;content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;top:1px;left:5px;transform:rotate(45deg)}
+.challenge b{font-size:12px;color:#30415c;display:block}.challenge small{font-size:11px;color:var(--muted);display:block;margin-top:2px}.challenge:has(input:checked) b{color:#28633e}
+
+.cost-explain{margin:0;padding:9px 17px;color:var(--muted);font-size:11px;background:#f5f7fa;border-top:1px solid var(--line)}
+.trends summary{font-size:14px;font-weight:700;padding:14px 17px;color:#344b6c;cursor:pointer}
+.trend-body{padding:0 16px 14px}.trend-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:9px}
+.trend-header label{font-size:12px;font-weight:650;color:#354964}.trend-header select{width:auto;min-width:130px}.trend-header p{font-size:11px;color:var(--muted);margin:0;flex:1;min-width:160px}
+.trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.trend-card{border:1px solid var(--line);padding:10px;border-radius:8px;background:#fff}.trend-card h3{font-size:12px;color:#344b6c;margin:0 0 5px}
+.trend-card canvas{display:block;width:100%;height:155px}.trend-card small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.science-note a{color:#345c91}
+@media(max-width:750px){.layout{grid-template-areas:"controls" "right" "challenges";grid-template-rows:auto auto auto}.trend-grid{grid-template-columns:1fr}}
+
+.metric-change{display:block;margin-top:3px;color:#536985;font-size:10.5px;font-weight:680;line-height:1.35;font-variant-numeric:tabular-nums}
+.metric-change.positive{color:#22643d}.metric-change.negative{color:#ae3939}
+.challenge-count.all-complete{background:#fff1cf;color:#8a580c;box-shadow:inset 0 0 0 1px #e5bf6b}
+.achievement-toast{position:fixed;z-index:30;right:24px;bottom:24px;display:flex;align-items:center;gap:13px;max-width:min(370px,calc(100vw - 40px));background:#fff;color:#263c60;border:1px solid #d4ddea;border-radius:13px;padding:14px 18px;box-shadow:0 9px 28px #2439592b;pointer-events:none}
+.achievement-toast.all-complete{border-color:#d7a744;background:#fffaf0}
+.achievement-icon{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:50%;background:#fff0cf;color:#b6791e;font-size:24px}
+.achievement-toast strong{font-size:14px;display:block}.achievement-toast small{display:block;color:#566477;line-height:1.4;font-size:11px;margin-top:3px}
+.achievement-toast.pop{animation:achievementPop .45s cubic-bezier(.2,.95,.4,1.3) both}
+.celebration-particle{position:absolute;width:6px;height:6px;background:#d5a23b;border-radius:1px;opacity:0;left:34px;top:34px}
+.achievement-toast.pop .celebration-particle{animation:spark .75s ease-out both}.p1{--dx:-48px;--dy:-35px}.p2{--dx:36px;--dy:-48px;background:#46649b}.p3{--dx:-46px;--dy:35px;background:#78a26b}.p4{--dx:41px;--dy:42px}
+@keyframes achievementPop{from{transform:translateY(14px) scale(.88);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+@keyframes spark{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(130deg)}}
+@media(prefers-reduced-motion:reduce){.achievement-toast.pop,.achievement-toast.pop .celebration-particle{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Haber process: ammonia plant</h1><p>Run a 24-hour production shift. Balance reaction rate, equilibrium and running costs to maximise ammonia output and profit.</p></div><div class="reaction"><strong>N<sub>2</sub> + 3H<sub>2</sub> ⇌ 2NH<sub>3</sub></strong><small>Forward reaction is exothermic</small></div></header>
+<div class="layout">
+<section class="panel operating-panel" aria-label="Plant operating controls">
+<div class="head"><div><h2>Operating conditions</h2><p>Configure your production shift.</p></div></div>
+<div class="control-body"><div class="buttons"><button id="run" class="primary">Run 24-hour shift</button><button id="reset">Reset</button></div>
+<div class="control"><div class="control-title"><label for="pressure">Pressure</label><span class="value" id="pressureVal"></span></div><input type="range" id="pressure" min="50" max="500" value="120" step="10"><div class="range-end"><span>50 atm</span><span>500 atm</span></div><p id="pressureHint">Higher pressure favours ammonia; compression costs more.</p></div>
+<div class="control"><div class="control-title"><label for="temperature">Temperature</label><span class="value" id="temperatureVal"></span></div><input type="range" id="temperature" min="300" max="600" value="380" step="10"><div class="range-end"><span>300°C</span><span>600°C</span></div><p>Hotter is faster; cooler favours ammonia.</p></div>
+<div class="control toggle-control"><div class="control-title"><label for="catalyst">Iron catalyst</label><div class="switch-group"><span class="value" id="catalystVal">On</span><input class="switch" type="checkbox" role="switch" id="catalyst" checked aria-label="Iron catalyst"></div></div><p>Increases rate without changing equilibrium yield.</p></div>
+<div class="control toggle-control"><div class="control-title"><label for="recycle">Recycle gases</label><div class="switch-group"><span class="value" id="recycleVal">On</span><input class="switch" type="checkbox" role="switch" id="recycle" checked aria-label="Recycle gases"></div></div><p>Return unreacted nitrogen and hydrogen to the reactor.</p></div>
+<div class="control"><div class="control-title"><label for="flow">Circulation rate</label><span class="value" id="flowVal"></span></div><input type="range" id="flow" min=".6" max="2" value="1.4" step=".1"><div class="range-end"><span>0.6×</span><span>2.0×</span></div><p>Faster flow reduces time in the reactor.</p></div>
+
+</div>
+</section>
+<div class="right">
+<section class="panel" aria-label="Animated Haber process plant">
+<div class="head"><div><h2>Synthesis loop</h2><p id="loopCaption">Nitrogen from air · Hydrogen commonly from natural gas</p></div><span class="state" id="state">Ready</span></div>
+<div class="plant-stage"><canvas id="plant" aria-label="Animated Haber synthesis loop with compressor, iron-catalyst reactor, condenser, separator and gas recycling"></canvas></div>
+<div class="shift"><div class="shift-title"><span>24-hour production shift</span><span id="shiftClock">00:00 / 24:00</span></div><div class="track" role="progressbar" aria-label="Shift progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div id="shiftBar"></div></div></div>
+</section>
+<section class="panel" aria-label="Production and cost monitor">
+<div class="head"><div><h2>Production monitor</h2><p id="monitorStatus">Choose conditions and run a shift to reveal the results.</p></div><button id="compare" disabled>Compare shifts</button></div>
+<div class="metrics">
+<div class="metric preview"><span class="metric-label">Equilibrium yield</span><strong class="metric-value" id="yield">—</strong><small>N₂ converted at equilibrium</small><span class="metric-change" id="change-yield" hidden></span></div>
+<div class="metric preview"><span class="metric-label">Time to near equilibrium</span><strong class="metric-value" id="time">—</strong><small>Time to reach 95% of equilibrium</small><span class="metric-change" id="change-time" hidden></span></div>
+<div class="metric"><span class="metric-label">Ammonia output</span><strong class="metric-value" id="output">—</strong><small>tonnes / shift</small><span class="metric-change" id="change-output" hidden></span></div>
+<div class="metric profit" id="profitCard"><span class="metric-label">Net profit</span><strong class="metric-value" id="profit">—</strong><small>per 24-hour shift</small><span class="metric-change" id="change-profit" hidden></span></div>
+</div><div class="monitor-note" id="feedback">A catalyst affects how quickly equilibrium is approached; it does not change the equilibrium position.</div><details class="cost-breakdown"><summary>Cost breakdown · selling price £550/t</summary><div class="cost-grid" id="costGrid"></div><p class="cost-explain">Profit = ammonia sold × £550 per tonne − all variable and fixed costs, including any repairs.</p></details>
+</section>
+<details class="panel trends" id="trendPanel"><summary>Investigate the equilibrium and rate graphs</summary>
+<div class="trend-body"><div class="trend-header"><label for="trendVariable">Change one condition</label><select id="trendVariable"><option value="temperature">Temperature</option><option value="pressure">Pressure</option></select><p id="trendStatus">Run a shift to unlock the graphs.</p></div>
+<div class="trend-grid" id="trendGrid" hidden><div class="trend-card"><h3>Equilibrium conversion (%)</h3><canvas id="equilibriumChart" aria-label="Graph of equilibrium conversion against selected condition"></canvas></div><div class="trend-card"><h3>Relative reaction rate</h3><canvas id="rateChart" aria-label="Graph of relative reaction rate against selected condition"></canvas><small>Rate index: standard conditions with iron catalyst = 100.</small></div></div></div>
+</details>
+<section class="panel" id="historyPanel">
+<div class="head"><div class="history-top"><div><h2>Compare your shifts</h2><p>Compare yield, rate and costs across shifts. Scroll the table for more columns.</p></div><span class="best" id="best" hidden></span></div><div class="history-actions"><button id="export" disabled>Export CSV</button><button id="clear" disabled>Clear history</button></div></div>
+<div class="empty" id="empty">Your completed shifts will appear here. Try different operating conditions.</div>
+<div class="table-wrap" id="tableWrap" hidden><table><thead><tr><th>Shift</th><th>Profit<br>£/shift</th><th>Output<br>t</th><th>Pressure<br>atm</th><th>Temp.<br>°C</th><th>Catalyst</th><th>Recycle</th><th>Flow</th><th>Equil.<br>conversion</th><th>Single-pass<br>conversion</th><th>Time<br>min</th><th>Feed<br>utilisation</th><th>Raw materials<br>£</th><th>Compression<br>£</th><th>Heating<br>£</th><th>Cost<br>£/t</th><th>Status</th></tr></thead><tbody id="history"></tbody></table></div>
+</section>
+</div>
+<section class="panel challenge-panel" aria-label="Student challenges">
+<div class="head"><div><h2>Student challenges</h2></div><span class="challenge-count" id="challengeCount">0 / 5</span></div>
+<div class="challenge-track" aria-hidden="true"><div id="challengeBar"></div></div>
+<p class="challenge-intro">Complete each goal to earn a tick.</p>
+<div class="challenge-list" id="challengeList" tabindex="0" aria-label="Scrollable challenge checklist">
+<label class="challenge"><input type="checkbox" id="check-yield" disabled><span><b>Achieve 85% yield</b><small>Reach at least 85% equilibrium conversion in a completed shift.</small></span></label>
+<label class="challenge"><input type="checkbox" id="check-output" disabled><span><b>Ammonia production challenge</b><small>Produce at least 2,500 tonnes in one shift.</small></span></label>
+<label class="challenge"><input type="checkbox" id="check-catalyst" disabled><span><b>The catalyst has run out!</b><small>Make any positive profit in a completed shift without an iron catalyst.</small></span></label>
+<label class="challenge"><input type="checkbox" id="check-recycle" disabled><span><b>Broken gas recycler</b><small>Deliver at least 1,200 tonnes of ammonia in a profitable shift with recycling switched off.</small></span></label>
+<label class="challenge"><input type="checkbox" id="check-profit" disabled><span><b>Plant manager challenge</b><small>Earn £147,000 or more in one shift.</small></span></label>
+</div>
+</section>
+</div>
+
+<p class="science-note">This is a simplified educational model of equilibrium, reaction rate, separation and fictional plant economics. Costs, output and operating values are illustrative. The pressure-rupture limit is a fictional game rule, not a real industrial safety threshold. Learning focus: <a href="https://www.aqa.org.uk/subjects/chemistry/gcse/chemistry-8462/specification/subject-content/using-resources" target="_blank" rel="noopener">AQA GCSE Chemistry 4.10.4.1</a> (including Higher Tier equilibrium and rate).</p>
+</main>
+<div id="achievementToast" class="achievement-toast" role="status" aria-live="polite" hidden><div class="achievement-icon" id="achievementIcon" aria-hidden="true">★</div><div><strong id="achievementTitle"></strong><small id="achievementDetail"></small></div><i class="celebration-particle p1"></i><i class="celebration-particle p2"></i><i class="celebration-particle p3"></i><i class="celebration-particle p4"></i></div>
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('plant'),ctx=canvas.getContext('2d'),pi=Math.PI;
+const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),lerp=(a,b,t)=>a+(b-a)*t;
+const defaults={pressure:120,temperature:380,catalyst:1,recycle:1,flow:1.4};
+const CAPTURE=0.95, RECYCLE_FRACTION=0.95, FIXED_COOLING=5; // illustrative fixed separator and recycle recovery
+const FAILURE_LIMIT=430; // fictional pressure limit for this classroom game only
+const inputs=Object.keys(defaults);const currency=x=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:0}).format(Math.round(x));const number=(x,d=0)=>new Intl.NumberFormat('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}).format(x);
+let history=[],running=false,progress=0,current=null,completed=null,runCount=0,elapsed=0,clock=0,last=0,dirty=false,failureAge=-1;
+function conditions(){return Object.fromEntries(inputs.map(id=>[id,$(id).type==="checkbox"?Number($(id).checked):Number($(id).value)]))}
+function simulate(p){
+ // Ideal gas equilibrium for 1 N2 + 3 H2 <=> 2 NH3. This is an illustrative Kp curve.
+ const K=Math.exp(11113/(p.temperature+273.15)-23.9);let lo=0,hi=.99999;
+ for(let i=0;i<50;i++){const x=(lo+hi)/2,Q=4*x*x*(4-2*x)**2/(27*(1-x)**4*p.pressure**2);if(Q<K)lo=x;else hi=x}
+ const equilibrium=(lo+hi)/2;
+ // Catalysis changes the approach to equilibrium, never the equilibrium position.
+ const activity=p.catalyst?1.25:.383; // illustrative effective rates; iron still substantially speeds the reaction
+ const time=36/(activity*Math.exp((p.temperature-450)/65)*Math.pow(p.pressure/200,.35));
+ const residence=12/p.flow;
+ const perPass=equilibrium*(1-Math.exp(-Math.log(20)*residence/time));
+ // At a fixed circulation rate, the reactor receives the same total mass with or without recycling.
+ // Mass balance in tonnes: total gas = fresh + recycled; recovered ammonia + all losses = fresh.
+ const throughput=3100*p.flow,formed=throughput*perPass;
+ const output=formed*CAPTURE;
+ const recycled=p.recycle?(throughput-formed)*RECYCLE_FRACTION:0;
+ const fresh=throughput-recycled;
+ const losses=fresh-output;
+ const utilisation=output/fresh;
+ // Illustrative cost model; not actual manufacturer prices or engineering estimates.
+ const raw=fresh*60;
+ const compression=(24*fresh+7.8*throughput)*(p.pressure/200)**1.85;
+ const heating=throughput*(8+49*((p.temperature-300)/150)**1.35);
+ const circulation=throughput*(p.recycle?14:6.3)*p.flow**1.4;
+ const refrigeration=output*(7+.37*(40-FIXED_COOLING)**1.35);
+ const catalystCost=p.catalyst?11500:0;
+ const fixed=10000+48000*(p.pressure/200)**2.4;
+ const variable=raw+compression+heating+circulation+refrigeration+catalystCost;
+ const revenue=output*550,cost=variable+fixed,profit=revenue-cost;
+ return {...p,equilibrium,time,output,actualConversion:perPass,perPass,throughput,formed,recycled,fresh,losses,utilisation,raw,variable,fixed,cost,profit,revenue,compression,heating,circulation,refrigeration,catalystCost,repair:0,failed:false}
+}
+function failedShift(r,fraction){
+ // The game imposes wasted operating costs and a fictional repair charge.
+ const fields=['raw','compression','heating','circulation','refrigeration','catalystCost'];
+ const loss={...r,output:0,utilisation:0,fresh:r.fresh*fraction,recycled:r.recycled*fraction,failed:true,revenue:0,repair:185000+(r.pressure-FAILURE_LIMIT)*1200};
+ for(const key of fields)loss[key]=r[key]*fraction;
+ loss.variable=fields.reduce((sum,key)=>sum+loss[key],0);loss.cost=loss.variable+loss.fixed+loss.repair;loss.profit=-loss.cost;
+ return loss
+}
+function showValues(){
+ const p=conditions();$('pressureVal').textContent=p.pressure+' atm';$('temperatureVal').textContent=p.temperature+'°C';
+
+ $('catalystVal').textContent=p.catalyst?'On':'Off';$('recycleVal').textContent=p.recycle?'On':'Off';
+ $('flowVal').textContent=p.flow.toFixed(1)+'×';$('loopCaption').textContent='Nitrogen from air · Hydrogen commonly from natural gas · '+(p.recycle?'Gas recycling on':'Gas recycling off');
+ if(!running){
+  if(completed&&dirty){$('monitorStatus').textContent='New conditions selected. All results shown are from your last shift.'}
+  else if(!completed){$('monitorStatus').textContent='Choose conditions and run a shift to reveal the results.'}
+ }
+}
+const breakdownFields=[['Raw materials','raw'],['Compression','compression'],['Heating','heating'],['Circulation','circulation'],['Refrigeration','refrigeration'],['Iron catalyst','catalystCost'],['Fixed costs','fixed'],['Repairs','repair'],['Variable costs','variable'],['Total cost','cost'],['Cost per tonne','costPerTonne'],['Sales revenue','revenue']];
+for(const [name,id] of breakdownFields){const d=document.createElement('div');d.className='cost-item'+(id==='repair'?' repair':'');d.append(name);const b=document.createElement('b');b.id='detail-'+id;b.textContent='—';d.append(b);$('costGrid').append(d)}
+function clearMonitor(){
+ for(const id of ['yield','time','output','profit']){$(id).textContent='—';$('change-'+id).hidden=true}
+ for(const [,id] of breakdownFields)$('detail-'+id).textContent='—';
+ $('profitCard').classList.remove('loss');
+ $('monitorStatus').textContent='Your shift is running. Results will be revealed when it ends.';
+ $('feedback').textContent='Wait for the shift to finish before judging the operating conditions.';
+}
+function showChanges(result){
+ const prior=history.length>=2?history[history.length-2]:null;
+ const data=[['yield','equilibrium',100,1,' pp'],['time','time',1,1,' min'],['output','output',1,0,' t'],['profit','profit',1,0,'']];
+ for(const [id,key,scale,digits,unit] of data){
+  const el=$('change-'+id);el.hidden=!prior;if(!prior)continue;
+  const raw=(result[key]-prior[key])*scale,delta=Math.round(raw*10**digits)/10**digits,sign=delta>0?'+':delta<0?'−':'';
+  const amount=id==='profit'?currency(Math.abs(delta)):number(Math.abs(delta),digits)+unit;
+  el.textContent=sign+amount+' vs previous shift';
+  el.className='metric-change'+(id==='profit'&&delta!==0?(delta>0?' positive':' negative'):'');
+ }
+}
+function updateMonitor(result,fraction,finished=false){
+ $('yield').textContent=number(result.equilibrium*100,1)+'%';$('time').textContent=number(result.time,1)+' min';
+ $('output').textContent=number(result.output*fraction);
+ $('profit').textContent=currency(result.profit*fraction);$('profitCard').classList.toggle('loss',result.profit<0);
+ for(const [,id] of breakdownFields)$('detail-'+id).textContent=id==='costPerTonne'?(result.output>0?currency(result.cost/result.output):'—'):currency(result[id]*fraction);
+ $('monitorStatus').textContent=result.failed?'Shift '+runCount+' failed. The compressor ruptured.':finished?'Shift '+runCount+' complete. Adjust the controls to compare another run.':'Your 24-hour shift is running…';
+ if(finished){
+  showChanges(result);
+  if(result.failed)$('feedback').textContent='Compressor explosion: no ammonia sold. Wasted operating costs and a fictional repair charge have been added to the loss. Reduce the pressure and try another shift.';
+  else if(!result.catalyst)$('feedback').textContent='Without the iron catalyst, the reaction is much slower. Equilibrium conversion is unchanged, but less ammonia is made during a shift.';
+  else if(!result.recycle)$('feedback').textContent='With recycling off, the reactor receives the same total flow, but more fresh gas is needed because unreacted gases are discarded. Compare utilisation and raw-material costs.';
+  else if(result.pressure>=280)$('feedback').textContent='The higher pressure favours ammonia at equilibrium, but look at the cost of compression and pressure-rated equipment.';
+  else if(result.profit<0)$('feedback').textContent='This shift made a loss. Use the cost breakdown to identify what is expensive, then try changing one condition.';
+  else $('feedback').textContent='This shift made a profit. Can you improve it? Try changing one operating condition at a time.';
+ }
+}
+function setProgress(f){
+ progress=clamp(f,0,1);$('shiftBar').style.width=(progress*100)+'%';$('progress').setAttribute('aria-valuenow',String(Math.round(progress*100)));
+ const total=Math.round(progress*1440);$('shiftClock').textContent=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0')+' / 24:00';
+}
+function record(result){
+ runCount++;history.push({...result,shift:runCount});renderHistory();
+}
+function renderHistory(){
+ $('empty').hidden=history.length>0;$('tableWrap').hidden=history.length===0;$('best').hidden=history.length===0;$('export').disabled=$('clear').disabled=history.length===0;
+ updateChallenges();const tbody=$('history');tbody.replaceChildren();$('compare').disabled=history.length===0;if(!history.length)return;
+ const successes=history.filter(r=>!r.failed);const best=successes.length?successes.reduce((a,b)=>a.profit>b.profit?a:b):null;$('best').textContent=best?'Best: '+currency(best.profit)+' (shift '+best.shift+')':'No completed shifts yet';
+ for(const r of [...history].reverse()){
+  const tr=document.createElement('tr');tr.className=r.failed?'fail-row':best&&r.shift===best.shift?'best-row':'';
+  const values=[r.shift,currency(r.profit),number(r.output),r.pressure,r.temperature,r.catalyst?'On':'Off',r.recycle?'On':'Off',r.flow.toFixed(1)+'×',number(r.equilibrium*100,1)+'%',number(r.perPass*100,1)+'%',number(r.time,1),number(r.utilisation*100,1)+'%',currency(r.raw),currency(r.compression),currency(r.heating),r.output>0?currency(r.cost/r.output):'—',r.failed?'Rupture':'Complete'];
+  values.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===1)td.className=r.profit>=0?'pos':'neg';if(i===values.length-1&&r.failed)td.className='neg';tr.appendChild(td)});tbody.appendChild(tr)
+ }
+}
+function begin(){
+ if(running)return;
+ current=simulate(conditions());running=true;failureAge=-1;dirty=false;elapsed=0;reactionEvent=null;nextReaction=clock+.22;reactionIndex=0;setProgress(0);$('progress').classList.remove('failed');inputs.forEach(id=>$(id).disabled=true);$('run').disabled=true;$('run').textContent='Running shift…';$('reset').disabled=true;
+ $('state').textContent='Plant running';$('state').className='state running';clearMonitor();drawTrends();
+}
+function unlock(){
+ $('run').textContent='Run another shift';$('run').disabled=false;$('reset').disabled=false;inputs.forEach(id=>$(id).disabled=false);
+}
+function finish(){
+ running=false;setProgress(1);record(current);completed=current;
+ updateMonitor(completed,1,true);drawTrends();$('state').textContent='Shift complete';$('state').className='state complete';unlock();
+}
+function rupture(){
+ running=false;failureAge=0;completed=failedShift(current,progress);record(completed);
+ $('progress').classList.add('failed');$('state').textContent='Compressor rupture';$('state').className='state failed';updateMonitor(completed,1,true);drawTrends();unlock();
+}
+inputs.forEach(id=>$(id).addEventListener('input',()=>{dirty=true;showValues()}));
+$('run').addEventListener('click',begin);
+$('reset').addEventListener('click',()=>{
+ if(running)return;for(const [id,v] of Object.entries(defaults)){const el=$(id);if(el.type==='checkbox')el.checked=!!v;else el.value=v}dirty=true;showValues()
+});
+$('clear').addEventListener('click',()=>{history=[];runCount=0;renderHistory()});
+$('compare').addEventListener('click',()=>$('historyPanel').scrollIntoView({behavior:'smooth',block:'start'}));
+$('export').addEventListener('click',()=>{
+ const rows=[['Shift','Pressure (atm)','Temperature (C)','Iron catalyst','Recycle gases','Flow multiplier','Equilibrium conversion (%)','Single-pass conversion (%)','Equilibration time (min)','Ammonia output (tonnes)','Feed utilisation (%)','Fresh gas (tonnes)','Raw materials (GBP)','Compression (GBP)','Heating (GBP)','Circulation (GBP)','Refrigeration (GBP)','Catalyst (GBP)','Fixed costs (GBP)','Repairs (GBP)','Total cost (GBP/tonne)','Net profit (GBP)','Status']];
+ for(const r of history)rows.push([r.shift,r.pressure,r.temperature,r.catalyst?'On':'Off',r.recycle?'On':'Off',r.flow,(r.equilibrium*100).toFixed(1),(r.perPass*100).toFixed(1),r.time.toFixed(1),Math.round(r.output),(r.utilisation*100).toFixed(1),Math.round(r.fresh),Math.round(r.raw),Math.round(r.compression),Math.round(r.heating),Math.round(r.circulation),Math.round(r.refrigeration),Math.round(r.catalystCost),Math.round(r.fixed),Math.round(r.repair),r.output>0?Math.round(r.cost/r.output):'',Math.round(r.profit),r.failed?'Rupture':'Complete']);
+ const blob=new Blob([rows.map(row=>row.join(',')).join('\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Haber_Plant_Shifts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+});
+function fit(w,h){
+ const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),cw=Math.round(r.width*d),ch=Math.round(r.height*d);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+ const s=Math.min(cw/w,ch/h);ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.setTransform(s,0,0,s,(cw-w*s)/2,(ch-h*s)/2)
+}
+function txt(t,x,y,size=13,color='#384b65',weight=600,align='center'){
+ ctx.font=weight+' '+size+'px Inter, Segoe UI, sans-serif';ctx.fillStyle=color;ctx.textBaseline='middle';ctx.textAlign=align;ctx.fillText(t,x,y)
+}
+function rr(x,y,w,h,r,f,stroke=null,sw=1){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(f){ctx.fillStyle=f;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke()}}
+function dot(x,y,r,f,stroke=null,sw=1){ctx.beginPath();ctx.arc(x,y,r,0,2*pi);ctx.fillStyle=f;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke()}}
+function oval(x,y,rx,ry,f){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,2*pi);ctx.fillStyle=f;ctx.fill()}
+function grad(x0,y0,x1,y1,stops){const g=ctx.createLinearGradient(x0,y0,x1,y1);stops.forEach(([t,col])=>g.addColorStop(t,col));return g}
+function metal(x,w){return grad(x,0,x+w,0,[[0,'#7e8999'],[.12,'#b8c1ce'],[.35,'#f7f9fc'],[.62,'#e0e4ea'],[.88,'#afb9c7'],[1,'#798698']])}
+function stroke(points,color,width){ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.restore()}
+function arrow(x,y,angle,col){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-5,-5);ctx.lineTo(-5,5);ctx.closePath();ctx.fillStyle=col;ctx.fill();ctx.restore()}
+function pipe(points,color,animate=running,rate=1,direction=1){
+ stroke(points,'#98a2b1',11);stroke(points,'#f1f3f6',8);stroke(points,color,3.4);
+ if(animate){
+  const lens=[];let total=0;for(let i=0;i<points.length-1;i++){const d=Math.hypot(points[i+1][0]-points[i][0],points[i+1][1]-points[i][1]);lens.push(d);total+=d}
+  const count=Math.max(1,Math.ceil(total/64));
+  for(let i=0;i<count;i++){let pos=((clock*rate*.24+i/count)%1)*total;if(direction===-1)pos=total-pos;let k=0;while(k<lens.length-1&&pos>lens[k]){pos-=lens[k];k++}const t=pos/lens[k];const x=lerp(points[k][0],points[k+1][0],t),y=lerp(points[k][1],points[k+1][1],t);dot(x,y,2.5,'#fff',color,.7)}
+ }
+}
+const particles=Array.from({length:35},(_,i)=>({x:Math.random(),y:Math.random(),s:.5+Math.random(),phase:Math.random()*pi*2,type:i%4===0?'n':'h'}));
+let reactionEvent=null,nextReaction=0,reactionIndex=0;
+const reactants=[[-15,-7],[-9,-7],[-11,8],[-5,8],[4,-10],[10,-10],[7,9],[13,9]];
+const products=[[-10,0],[10,0],[-15,-5],[-4,-5],[-10,7],[5,-5],[15,-5],[10,7]];
+const reactantBonds=[[0,1],[2,3],[4,5],[6,7]],productBonds=[[0,2],[0,3],[0,4],[1,5],[1,6],[1,7]];
+function updateReactionPacket(p,rX,rY){
+ if(reactionEvent&&clock-reactionEvent.start>=reactionEvent.duration){reactionEvent=null}
+ if(!reactionEvent&&clock>=nextReaction){
+  const rate=clamp(Math.sqrt(28.8/current.time),.4,1.45);
+  const reverse=reactionIndex===1||(reactionIndex>1&&Math.random()<.36);
+  const duration=(1.4+Math.random()*.35)/rate;
+  reactionEvent={start:clock,duration,reverse,x:rX+40+Math.random()*45,y:rY+(p.catalyst?53:35)+Math.random()*10};
+  reactionIndex++;nextReaction=clock+duration+(.18+Math.random()*.4)/rate;
+ }
+ return reactionEvent
+}
+function drawReactionPacket(packet){
+ if(!packet)return;
+ const t=clamp((clock-packet.start)/packet.duration,0,1),blend=clamp((t-.18)/.64,0,1),smooth=blend*blend*(3-2*blend),u=packet.reverse?1-smooth:smooth;
+ const pts=reactants.map((a,i)=>[packet.x+lerp(a[0],products[i][0],u),packet.y+lerp(a[1],products[i][1],u)]);
+ ctx.save();ctx.globalAlpha=Math.min(1,t*8,(1-t)*8);
+ const halo=ctx.createRadialGradient(packet.x,packet.y,3,packet.x,packet.y,28);
+ halo.addColorStop(0,'rgba(255,255,255,.86)');halo.addColorStop(.6,'rgba(255,255,255,.65)');halo.addColorStop(1,'rgba(255,255,255,0)');dot(packet.x,packet.y,28,halo);
+ for(const [bonds,alpha] of [[reactantBonds,1-u],[productBonds,u]])for(const [a,b] of bonds){
+  stroke([pts[a],pts[b]],'rgba(66,89,112,'+(alpha*.8)+')',1.1);
+ }
+ for(let i=0;i<pts.length;i++)dot(pts[i][0],pts[i][1],i<2?3.6:2.5,i<2?'#2d91bd':'#fff',i<2?'#247899':'#9baeb9',.55);
+ ctx.restore()
+}
+function paintPlant(p){
+ fit(900,330);
+ const isOn=running;
+ // Gas paths: fresh feed from the left, hot synthesis loop, cooler, liquid collection.
+ const recycle='#64758e',fresh='#4c79a7',hotpipe='#c5893c',product='#756a9c';
+ // Main feed and loop run behind the shaded equipment bodies.
+ pipe([[111,135],[143,135]],fresh,isOn,p.flow);
+ pipe([[211,135],[281,135]],fresh,isOn,p.flow);
+ pipe([[408,135],[469,135]],hotpipe,isOn,p.flow);
+ pipe([[561,135],[626,135]],product,isOn,p.flow);
+ if(p.recycle){
+  pipe([[679,94],[679,48],[179,48],[179,100]],recycle,isOn,p.flow*.65);
+  arrow(392,48,pi,recycle);
+  txt('Recycle unreacted gases',391,32,12,'#547c8f',650);
+ }else{
+  pipe([[679,94],[679,48],[824,48]],'#acb5b9',isOn,.65);
+  arrow(815,48,0,'#8c9da4');txt('Unreacted gas leaves',750,31,12,'#788b93',650);
+ }
+ pipe([[679,209],[679,255],[781,255]],product,isOn,.8);
+ arrow(253,135,0,fresh);arrow(445,135,0,hotpipe);arrow(598,135,0,product);arrow(748,255,0,product);
+ // Feed cylinders / input.
+ const g=grad(24,0,112,0,[[0,'#dceef7'],[.4,'#f8fcfe'],[1,'#c4dfec']]);
+ rr(24,99,87,72,12,g,'#8eafc0',1.6);
+ ctx.fillStyle='#e8f5fb';ctx.fillRect(31,108,14,53);ctx.strokeStyle='#a3c0d0';ctx.lineWidth=.7;ctx.strokeRect(31,108,14,53);
+ dot(53,124,5,'#2d91bd');dot(64,124,5,'#2d91bd');dot(52,147,3.7,'#fff','#a5b6c0');dot(60,147,3.7,'#fff','#a5b6c0');
+ txt('N₂',88,124,13,'#22738e',750);txt('H₂',88,147,13,'#58727e',750);
+ txt('Fresh gases',67,190,12,'#4c6470',650);txt('1 : 3',67,205,11,'#71868f',500);
+ // Compressor, rotor.
+ const mx=177,my=135;dot(mx,my,35,metal(142,70),'#788494',2);dot(mx,my,24,'#e3e7ed','#8794a6',1.6);
+ ctx.save();ctx.translate(mx,my);ctx.rotate(isOn?clock*2.6*p.flow:.25);
+ for(let j=0;j<5;j++){ctx.rotate(2*pi/5);ctx.beginPath();ctx.moveTo(3,-2);ctx.quadraticCurveTo(18,-11,20,1);ctx.quadraticCurveTo(10,8,3,-2);ctx.fillStyle='#7b8fa8';ctx.fill();ctx.strokeStyle='#64758a';ctx.lineWidth=.6;ctx.stroke()}ctx.restore();dot(mx,my,4.8,'#364a67');
+ txt('Compressor',177,190,12,'#384b65',720);txt(p.pressure+' atm',177,207,12,'#42699d',700);
+ // Reactor with visible catalyst bed and moving gas molecules.
+ const rX=281,rY=83,rW=127,rH=117,heat=clamp((p.temperature-300)/300,0,1);
+ rr(rX,rY,rW,rH,27,metal(rX,rW),'#738c99',1.7);
+ ctx.save();ctx.beginPath();ctx.roundRect(rX+9,rY+9,rW-18,rH-18,18);ctx.clip();
+ ctx.fillStyle=grad(rX,0,rX+rW,0,[[0,'#e7edf0'],[.45,'#fff8ef'],[1,'#dfebed']]);ctx.fillRect(rX+8,rY+8,rW-16,rH-16);
+ const glow=ctx.createRadialGradient(rX+64,rY+83,5,rX+64,rY+83,72);glow.addColorStop(0,'rgba(238,136,49,'+(.18+heat*.37)+')');glow.addColorStop(1,'rgba(238,136,49,0)');ctx.fillStyle=glow;ctx.fillRect(rX+8,rY+8,rW-16,rH-16);
+ const pelletRows=p.catalyst?3:0;for(let row=0;row<pelletRows;row++)for(let j=0;j<10;j++){const px=rX+12+j*11+(row%2)*5,py=rY+81+row*8;const c=heat>.65?'#b8774e':heat>.32?'#9f8b73':'#8e999d';dot(px,py,4.1,c,'#78888e',.5);dot(px-1.1,py-1.1,1.2,'#d8c1ad')}
+ if(isOn){
+  const packet=updateReactionPacket(p,rX,rY);
+  for(let i=0;i<particles.length;i++){const q=particles[i],x=rX+15+((q.x+clock*.10*q.s*p.flow)%1)*93,y=rY+18+((q.y+Math.sin(clock*.85+q.phase)*.12+1)%1)*56;
+   if(packet&&Math.hypot(x-packet.x,y-packet.y)<24)continue;
+   if(q.phase/(2*pi)<(current?.perPass||0)*.72){dot(x,y,3.4,'#2d91bd');for(let k=0;k<3;k++){const z=k*2*pi/3;dot(x+4.9*Math.cos(z),y+4.9*Math.sin(z),2.2,'#fff','#a1adb5',.4)}}
+   else if(q.type==='n'){dot(x-2.4,y,3,'#2d91bd');dot(x+2.4,y,3,'#2d91bd')}
+   else{dot(x-1.8,y,2.3,'#fff','#9baeb9',.5);dot(x+1.8,y,2.3,'#fff','#9baeb9',.5)}
+  }
+  drawReactionPacket(packet);
+ }else{
+  dot(rX+34,rY+31,4,'#b8d5e4');dot(rX+39,rY+31,4,'#b8d5e4');dot(rX+81,rY+39,3,'#fff','#b6c4cb');dot(rX+86,rY+39,3,'#fff','#b6c4cb')
+ }
+ ctx.restore();rr(rX+5,rY+5,rW-10,rH-10,23,null,'rgba(255,255,255,.8)',1.9);
+ rr(rX+44,rY-7,39,7,3,'#879fab','#6e8998');rr(rX+44,rY+rH,39,7,3,'#879fab','#6e8998');
+ txt('Synthesis reactor',344,217,12,'#384b65',720);txt(p.temperature+'°C · '+(p.catalyst?'iron catalyst':'no catalyst'),344,234,11.5,'#b16b34',700);
+ if(isOn&&reactionEvent)txt(reactionEvent.reverse?'NH₃ breaks down':'NH₃ forms',344,250,10,'#52647c',650);
+ // Cooler containing a cooling coil.
+ rr(469,92,92,88,14,metal(469,92),'#819ba9',1.5);rr(476,99,78,74,7,'#e5f2f8','#9cb8c7');
+ const coil=[];for(let j=0;j<6;j++){const x=j%2===0?483:546;coil.push([x,107+j*11]);if(j<5)coil.push([x,118+j*11])}
+ stroke(coil,'#73abc3',8);stroke(coil,'#d7f3fb',4);
+ if(isOn){for(let i=0;i<4;i++){const x=489+(clock*16+i*15)%52;dot(x,136,2,'#348ba4')}}
+ txt('Condenser',515,197,12,'#384b65',720);txt('Cools the gas',515,214,12,'#42699d',700);
+ // Gas-liquid separator.
+ const sx=626,sy=79,sw=106,sh=130;
+ rr(sx,sy,sw,sh,35,metal(sx,sw),'#788494',1.7);
+ ctx.save();ctx.beginPath();ctx.roundRect(sx+9,sy+9,sw-18,sh-18,27);ctx.clip();ctx.fillStyle='#f7fbfd';ctx.fillRect(sx+8,sy+8,sw-16,sh-16);
+ const separatorRate=isOn?current.output:completed&&!completed.failed?completed.output:0;const fillY=sy+sh-14-(9+clamp(separatorRate/2000,0,1)*32+(isOn?Math.sin(clock*1.6)*1.5:0));
+ ctx.fillStyle=grad(0,fillY,0,sy+sh,[[0,'#e6e3f0'],[1,'#a29bbc']]);ctx.fillRect(sx+8,fillY,sw-16,sy+sh-fillY);
+ ctx.beginPath();ctx.moveTo(sx+8,fillY);for(let x=sx+8;x<sx+sw-8;x+=4)ctx.lineTo(x,fillY+Math.sin(x*.12+clock*2)*1.2);ctx.lineTo(sx+sw-8,fillY);ctx.strokeStyle='#877fa4';ctx.lineWidth=1.2;ctx.stroke();
+ if(isOn)for(let i=0;i<7;i++){const x=sx+17+(i*13)%72,y=sy+20+((clock*17+i*17)%65);dot(x,y,2.7,'#a2c5d6')}
+ ctx.restore();rr(sx+6,sy+6,sw-12,sh-12,29,null,'rgba(255,255,255,.85)',1.7);
+ txt('Separator',679,225,12,'#384b65',720);
+ // Liquid ammonia receiver. Fill indicates how much ammonia has been collected in the shift.
+ const tx=781,ty=222,tw=95,th=75;
+ rr(tx,ty,tw,th,12,'#f8f7fb','#aaa2bd',1.7);
+ const amount=isOn?clamp(current.output/2100*progress,0,1):completed&&!completed.failed?clamp(completed.output/2100,0,1):0;
+ ctx.save();ctx.beginPath();ctx.roundRect(tx+5,ty+5,tw-10,th-10,9);ctx.clip();const y=ty+th-5-amount*(th-10);
+ ctx.fillStyle=grad(0,y,0,ty+th,[[0,'#e0ddee'],[1,'#9a91b4']]);ctx.fillRect(tx+5,y,tw-10,ty+th-y-5);ctx.restore();
+ txt('NH₃',tx+tw/2,ty+th/2-2,16,'#51486e',750);
+ txt('Liquid ammonia',tx+tw/2,314,12,'#62577d',720);
+ // Flow colour legend, only meaningful labels.
+ dot(44,283,4.5,'#2d91bd');txt('Nitrogen',56,283,11,'#587382',500,'left');
+ dot(126,283,4.5,'#fff','#9baeb9',.7);txt('Hydrogen',138,283,11,'#587382',500,'left');
+ dot(216,283,3.7,'#2d91bd');for(let i=0;i<3;i++){const a=i*2*pi/3;dot(216+5.5*Math.cos(a),283+5.5*Math.sin(a),2.25,'#fff','#9baeb9',.55)}txt('NH₃ molecule',231,283,11,'#587382',500,'left');
+}
+// Challenges are earned only from completed shifts.
+const automaticChecks=['yield','output','catalyst','recycle','profit'];
+const achievedNames={yield:'85% equilibrium yield',output:'2,500 tonnes of ammonia',catalyst:'Profit without a catalyst',recycle:'Broken gas recycler',profit:'Plant manager challenge'};
+let achieved=new Set(),achievementTimer=null;
+function celebrate(newKeys,all){
+ const toast=$('achievementToast');
+ clearTimeout(achievementTimer);toast.hidden=false;toast.classList.remove('pop','all-complete');
+ if(all){
+  toast.classList.add('all-complete');$('achievementIcon').textContent='🏆';$('achievementTitle').textContent='All five challenges complete!';$('achievementDetail').textContent='Outstanding work, plant manager.';
+ }else{
+  $('achievementIcon').textContent='★';$('achievementTitle').textContent=newKeys.length===1?'Challenge achieved!':newKeys.length+' challenges achieved!';
+  $('achievementDetail').textContent=newKeys.map(k=>achievedNames[k]).join(' · ');
+ }
+ void toast.offsetWidth;toast.classList.add('pop');
+ achievementTimer=setTimeout(()=>{toast.hidden=true;toast.classList.remove('pop')},all?5500:3000);
+}
+function updateChallenges(){
+ const runs=history.filter(r=>!r.failed);
+ const done={
+   yield:runs.some(r=>r.equilibrium>=.85),
+   output:runs.some(r=>r.output>=2500),
+   catalyst:runs.some(r=>!r.catalyst&&r.profit>0),
+   recycle:runs.some(r=>!r.recycle&&r.output>=1200&&r.profit>0),
+   profit:runs.some(r=>r.profit>=147000)
+ };
+ for(const key of automaticChecks) $('check-'+key).checked=!!done[key];
+ const completedKeys=automaticChecks.filter(k=>done[k]),count=completedKeys.length,all=count===automaticChecks.length,newKeys=completedKeys.filter(k=>!achieved.has(k));
+ achieved=new Set(completedKeys);
+ $('challengeCount').textContent=(all?'🏆 ':'')+count+' / '+automaticChecks.length;
+ $('challengeCount').classList.toggle('all-complete',all);
+ $('challengeBar').style.width=(count/automaticChecks.length*100)+'%';
+ if(newKeys.length)celebrate(newKeys,all);
+ else if(!count){clearTimeout(achievementTimer);$('achievementToast').hidden=true}
+}
+function drawTrends(){
+ const ready=!!completed&&!running;$('trendGrid').hidden=!ready;$('trendVariable').disabled=!ready;
+ $('trendStatus').textContent=ready?'Curves use the settings from the last shift; change the horizontal variable to compare the chemical trends.':'Run a shift to unlock the graphs.';
+ if(!ready||!$('trendPanel').open)return;
+ const p=completed,key=$('trendVariable').value,domain=key==='pressure'?[50,500]:[300,600],label=key==='pressure'?'Pressure (atm)':'Temperature (°C)';
+ const samples=Array.from({length:61},(_,i)=>{const x=domain[0]+(domain[1]-domain[0])*i/60,r=simulate({...p,[key]:x});return {x,equilibrium:r.equilibrium*100,rate:100*28.8/r.time}});
+ const current=simulate(p);
+ const charts=[['equilibriumChart','equilibrium',100,current.equilibrium*100,'#355d9a'],['rateChart','rate',null,100*28.8/current.time,'#b47726']];
+ for(const [id,field,fixedMax,point,color] of charts){
+   const c=$(id),rect=c.getBoundingClientRect();if(!rect.width||!rect.height)continue;
+   const d=Math.min(devicePixelRatio||1,2),w=rect.width,h=rect.height;c.width=Math.round(w*d);c.height=Math.round(h*d);
+   const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+   const l=40,r=w-15,t=9,b=h-36,high=Math.max(...samples.map(v=>v[field]));
+   const raw=high/5,power=Math.pow(10,Math.floor(Math.log10(raw||1))),step=[1,2,2.5,5,10].map(n=>n*power).find(n=>n>=raw)||10*power,max=fixedMax||Math.ceil(high/step)*step,ticks=fixedMax?4:Math.round(max/step);
+   const X=x=>l+(r-l)*(x-domain[0])/(domain[1]-domain[0]),Y=y=>b-(b-t)*y/max;
+   g.font='10px Segoe UI,sans-serif';g.textBaseline='middle';g.textAlign='right';
+   for(let i=0;i<=ticks;i++){const y=max*i/ticks,yy=Y(y);g.strokeStyle='#e1e6ed';g.lineWidth=1;g.beginPath();g.moveTo(l,yy);g.lineTo(r,yy);g.stroke();g.fillStyle='#5d687b';g.fillText(Number(y.toPrecision(3)),l-5,yy)}
+   g.strokeStyle='#a3adbd';g.beginPath();g.moveTo(l,t);g.lineTo(l,b);g.lineTo(r,b);g.stroke();
+   g.textAlign='center';
+   for(let i=0;i<=3;i++){const x=domain[0]+(domain[1]-domain[0])*i/3,xx=X(x);g.fillStyle='#5d687b';g.fillText(Math.round(x),xx,b+11)}
+   g.fillText(label,(l+r)/2,h-6);
+   g.strokeStyle=color;g.lineWidth=2.5;g.beginPath();samples.forEach((v,i)=>{if(!i)g.moveTo(X(v.x),Y(v[field]));else g.lineTo(X(v.x),Y(v[field]))});g.stroke();
+   g.fillStyle=color;g.beginPath();g.arc(X(p[key]),Y(point),4.2,0,Math.PI*2);g.fill();g.strokeStyle='white';g.lineWidth=1.2;g.stroke();
+ }
+}
+$('trendPanel').addEventListener('toggle',drawTrends);$('trendVariable').addEventListener('change',drawTrends);window.addEventListener('resize',drawTrends);
+const debris=Array.from({length:18},(_,i)=>({a:i*2*pi/18+(Math.random()-.5)*.3,s:48+Math.random()*80,spin:(Math.random()-.5)*8,size:2.5+Math.random()*3}));
+function drawRupture(){
+ if(failureAge<0)return;
+ const t=failureAge,x=177,y=135;
+ ctx.save();
+ // The compressor is visibly damaged rather than the synthesis reactor.
+ const damage=clamp((t-.18)/.42,0,1);ctx.globalAlpha=damage;
+ const scorch=ctx.createRadialGradient(x,y,5,x,y,39);
+ scorch.addColorStop(0,'rgba(33,39,42,.79)');scorch.addColorStop(.7,'rgba(45,47,49,.62)');scorch.addColorStop(1,'rgba(37,43,47,0)');
+ dot(x,y,40,scorch);
+ stroke([[158,107],[166,121],[157,133],[173,145],[163,163]],'#4a3b35',3);
+ stroke([[199,108],[190,120],[201,134],[187,146],[201,157]],'#4a3b35',3);
+ ctx.globalAlpha=1;
+
+ // Short, bright expanding flash, shock ring and flying pieces.
+ if(t<1.45){
+   const u=clamp(t/1.45,0,1),fade=1-u,r=24+95*Math.pow(u,.55);
+   const fire=ctx.createRadialGradient(x,y,0,x,y,r);
+   fire.addColorStop(0,'rgba(255,255,235,'+Math.min(1,fade*1.7)+')');
+   fire.addColorStop(.18,'rgba(255,236,112,'+fade+')');
+   fire.addColorStop(.45,'rgba(255,147,42,'+(fade*.95)+')');
+   fire.addColorStop(.72,'rgba(239,75,21,'+(fade*.75)+')');
+   fire.addColorStop(1,'rgba(205,55,15,0)');
+   dot(x,y,r,fire);
+   ctx.globalAlpha=fade*.85;ctx.strokeStyle='#f3a85e';ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(x,y,r*.9,0,2*pi);ctx.stroke();
+   for(const d of debris){
+     const dx=Math.cos(d.a)*d.s*t,dy=Math.sin(d.a)*d.s*t+31*t*t;
+     ctx.save();ctx.translate(x+dx,y+dy);ctx.rotate(d.a+d.spin*t);ctx.globalAlpha=fade;
+     ctx.fillStyle='#576773';ctx.fillRect(-d.size,-d.size/2,d.size*2,d.size);
+     ctx.strokeStyle='#ffe0a0';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-d.size*3,0);ctx.lineTo(-d.size,0);ctx.stroke();ctx.restore();
+   }
+   ctx.globalAlpha=1;
+ }
+ // Rolling smoke vents upwards from the damaged compressor, then thins out.
+ if(t>.22){
+   for(let i=0;i<12;i++){
+     const age=(t-.22+i*.19)%2.5,life=age/2.5,alpha=clamp((t-.22)/.9,0,1)*(1-life)*(.38+.1*Math.sin(i*5));
+     const sx=x+Math.sin(i*2.5+age*1.7)*(8+life*25),sy=y-16-age*42,r=10+life*26;
+     const g=ctx.createRadialGradient(sx,sy,0,sx,sy,r);
+     g.addColorStop(0,'rgba(56,60,64,'+alpha+')');g.addColorStop(.5,'rgba(77,80,83,'+(alpha*.65)+')');g.addColorStop(1,'rgba(100,104,106,0)');
+     dot(sx,sy,r,g);
+   }
+ }
+ if(t>.55){
+   ctx.globalAlpha=clamp((t-.55)/.3,0,1);
+   rr(94,226,166,27,7,'#fff1ec','#d98070',1.1);txt('COMPRESSOR RUPTURE',177,240,12,'#a73327',750);
+ }
+ ctx.restore()
+}
+function frame(t){
+ const dt=last?Math.min(.07,(t-last)/1000):0;last=t;
+ if(running){
+  clock+=dt;elapsed+=dt;
+  const f=Math.min(1,elapsed/6.2);setProgress(f);
+  if(current.pressure>=FAILURE_LIMIT&&elapsed>=1.36)rupture();else if(f>=1)finish()
+ }else if(failureAge>=0)failureAge+=dt;
+ paintPlant(running?current:conditions());drawRupture();requestAnimationFrame(frame)
+}
+showValues();renderHistory();setProgress(0);drawTrends();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
