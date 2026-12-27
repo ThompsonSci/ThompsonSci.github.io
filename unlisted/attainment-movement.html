@@ -39,7 +39,7 @@
    <div class="plot" id="plot"><canvas id="canvas" aria-label="Scatter plot showing starting attainment on the horizontal axis and destination attainment on the vertical axis"></canvas></div>
    <div class="legend"><span class="legend-item"><span class="dot"></span>Highlighted pupils</span><span class="legend-item"><span class="dot muted"></span>Wider cohort</span><span class="legend-item"><span class="dash"></span>At destination</span><span class="legend-item"><span class="trail"></span>Illustrated movement</span></div>
    <div class="transport"><button type="button" class="play" id="play">▶ Play</button><button type="button" id="reset">↺ Reset</button><div class="range-wrap"><input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Illustrated movement progress"></div><span class="progress" id="progress">0%</span><select class="speed" id="speed" aria-label="Animation speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
-   <div class="transport-foot"><label class="check-label"><input type="checkbox" id="onlyHighlight" checked> Animate highlighted pupils only</label><label class="check-label"><input type="checkbox" id="showTrail" checked> Show movement trails</label></div>
+   <div class="transport-foot"><label class="check-label"><input type="checkbox" id="onlyHighlight" checked> Animate highlighted pupils only</label><label class="check-label"><input type="checkbox" id="showTrail"> Show movement trails</label></div>
 
   </section>
   <aside class="side">
@@ -70,7 +70,7 @@ const MEASURES = {
 const FILTERS = [{key:"sex",label:"Sex",labels:{F:"Female",M:"Male"}},{key:"disadv",label:"Disadvantaged"},{key:"sen",label:"SEN",labels:{N:"N — No SEN",K:"K — SEN support",E:"E — EHC plan",TM:"TM", "Not recorded":"Not recorded"}},{key:"prior",label:"Prior attainment",order:["Low","Middle","High","Not recorded"]}];
 
 const el = id=>document.getElementById(id);
-const state = {measure:"A8",start:"Mock",dest:"Predicted",progress:0,playing:false,speed:1,filters:{},onlyHighlight:true,showTrail:true};
+const state = {measure:"A8",start:"Mock",dest:"Predicted",progress:0,playing:false,speed:1,filters:{},onlyHighlight:true,showTrail:false};
 const canvas=el("canvas"), plot=el("plot"), ctx=canvas.getContext("2d");
 let dimensions={w:0,h:0,dpr:1}, dataView=[], displayPoints=[], drawRequest=0, lastTime=0;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -146,7 +146,7 @@ function draw(){
  ctx.save();ctx.setLineDash([7,6]);ctx.strokeStyle="#C31925";ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(left,bottom);ctx.lineTo(right,top);ctx.stroke();ctx.restore();
  // Render guides and axis labels above the dots, avoiding chart-area clutter.
  ctx.font="600 "+(compact?12:13)+"px Calibri,sans-serif";ctx.fillStyle="#142F4B";ctx.textAlign="center";ctx.textBaseline="alphabetic";
- ctx.fillText((state.progress>0?"Illustrated attainment":state.start+" attainment")+" ("+m.unit+")",(left+right)/2,h-8);
+ ctx.fillText(state.start+" attainment ("+m.unit+")",(left+right)/2,h-8);
  ctx.save();ctx.translate(compact?13:17,(top+bottom)/2);ctx.rotate(-Math.PI/2);ctx.fillText(state.dest+" destination ("+m.unit+")",0,0);ctx.restore();
  ctx.textAlign="left";ctx.textBaseline="top";ctx.font="600 "+(compact?10:11)+"px Calibri,sans-serif";ctx.fillStyle="#A64B50";ctx.fillText("Below destination",left+8,top+9);
  ctx.textAlign="right";ctx.textBaseline="bottom";ctx.fillStyle="#50677F";ctx.fillText("At or above destination",right-7,bottom-9);
